@@ -6,7 +6,7 @@
 
 LifeKalendar ھەر يېرىم كېچىدە بىر يىل ئىچىدە تولدۇرىدىغان تام قەغىزى. ئۇ تورسىز ئىشلەيدۇ ، ئېلان ۋە ھېسابات يوق ، شۇنداقلا سانلىق مەلۇمات ئەۋەتمەيدۇ.
 
-[APK نى چۈشۈرۈڭ](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [ئۈستەل يۈزى نۇسخىسىنى ئىشلىتىڭ](https://sailxx.github.io/LifeKalendar/)
+[APK نى چۈشۈرۈڭ](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [ئۈستەل يۈزى نۇسخىسىنى ئىشلىتىڭ](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## Features
 

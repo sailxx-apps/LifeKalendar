@@ -6,7 +6,7 @@
 
 LifeKalendar è uno sfondo che riempie un giorno in più dell'anno ogni mezzanotte. Funziona offline, non ha annunci o account e non invia dati.
 
-[Scarica APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [Utilizza la versione desktop](https://sailxx.github.io/LifeKalendar/)
+[Scarica APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [Utilizza la versione desktop](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## Caratteristiche
 

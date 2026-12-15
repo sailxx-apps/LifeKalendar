@@ -6,13 +6,23 @@
 
 LifeKalendar is a wallpaper that fills in one more day of the year every midnight. It works offline, has no ads or accounts, and sends no data.
 
-[Download APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [Use the desktop version](https://sailxx.github.io/LifeKalendar/)
+<p align="center">
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk"><img src="assets/download.svg" height="56" alt="Download the Android APK"></a>
+  <a href="https://sailxx-apps.github.io/LifeKalendar/"><img src="assets/desktop.svg" height="56" alt="Use the desktop version"></a>
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.4"><img src="assets/release.svg" height="56" alt="Read the Android 1.4 release notes"></a>
+</p>
+
+<p align="center">
+  <a href="#release-checks"><img src="assets/android-lint.svg" height="30" alt="Android Lint passed"></a>
+  <a href="#release-checks"><img src="assets/malware-scan.svg" height="30" alt="ClamAV found zero threats in the APK"></a>
+</p>
 
 ## Features
 
 - Automatically lightens or darkens the wallpaper based on your system settings or a schedule you choose.
-- Choose from black, red, and light themes and three grid sizes.
+- Choose from black, red, and light themes, three calendar styles, and custom accent and text colors.
 - Place the grid below the clock, in the middle of the screen, or at the bottom.
+- Turn on Christmas Mode for a live wallpaper with gentle snowfall and four festive palettes.
 
 <p align="center">
   <img src="assets/themes.svg" width="880" alt="Wallpaper previews in the black, red, and light themes">
@@ -23,3 +33,9 @@ LifeKalendar is a wallpaper that fills in one more day of the year every midnigh
 1. Download the APK and open it on your phone to install LifeKalendar.
 2. Choose a theme, grid size, and position on the screen.
 3. Tap **Set wallpaper**. LifeKalendar updates it automatically.
+
+## Release checks
+
+- **Android Lint** passed for release 1.4 (`lintRelease`).
+- **ClamAV 1.5.5** reported zero detections in the release APK on December 15, 2026, using daily signature database 28212. [ClamAV signature documentation](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
+- **APK SHA-256** `b98952741a92dc678c6c2b928c810a4e6d83cd4601c64c032babad0bdb92fb96` ([release asset](https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.4)).

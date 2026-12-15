@@ -4,15 +4,25 @@
   <img src="assets/hero.svg" width="880" alt="LifeKalendar показывает год в виде сетки точек на экране телефона.">
 </p>
 
-LifeKalendar — это обои, которые каждую полночь заполняют еще один день в году. Он работает в автономном режиме, не имеет рекламы или учетных записей и не отправляет данные.
+LifeKalendar отмечает на обоях каждый новый день года. Приложение работает офлайн, без рекламы, аккаунтов и передачи данных.
 
-[Скачать APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [Используйте настольную версию](https://sailxx.github.io/LifeKalendar/)
+<p align="center">
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk"><img src="assets/download-ru.svg" height="56" alt="Скачать APK для Android"></a>
+  <a href="https://sailxx-apps.github.io/LifeKalendar/"><img src="assets/desktop-ru.svg" height="56" alt="Открыть версию для компьютера"></a>
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.4"><img src="assets/release-ru.svg" height="56" alt="Что нового в Android 1.4"></a>
+</p>
+
+<p align="center">
+  <a href="#проверки-релиза"><img src="assets/android-lint.svg" height="30" alt="Проверка Android Lint пройдена"></a>
+  <a href="#проверки-релиза"><img src="assets/malware-scan.svg" height="30" alt="ClamAV не обнаружил угроз в APK"></a>
+</p>
 
 ## Функции
 
 - Автоматически осветляет или затемняет обои в зависимости от настроек вашей системы или выбранного вами расписания.
-- Выбирайте черную, красную или светлую тему и три размера сетки.
+- Выберите чёрную, красную или светлую тему, один из трёх стилей календаря и свои цвета для текста и акцента.
 - Разместите сетку под часами, в середине экрана или внизу.
+- Включите новогодний режим для живых обоев с лёгким снегом и четырьмя праздничными палитрами.
 
 <p align="center">
   <img src="assets/themes.svg" width="880" alt="Предварительный просмотр обоев в черной, красной и светлой темах">
@@ -20,6 +30,12 @@ LifeKalendar — это обои, которые каждую полночь з�
 
 ## Установить обои
 
-1. Загрузите APK и откройте его на своем телефоне, чтобы установить LifeKalendar.
+1. Скачайте APK и откройте его на телефоне, чтобы установить LifeKalendar.
 2. Выберите тему, размер сетки и положение на экране.
-3. Кран **Установить обои**. LifeKalendar обновляет его автоматически.
+3. Нажмите **Установить обои**. Приложение будет обновлять их автоматически.
+
+## Проверки релиза
+
+- **Android Lint** успешно проверил релиз 1.4 (`lintRelease`).
+- **ClamAV 1.5.5** не обнаружил угроз в APK при проверке 15 декабря 2026 года с базой сигнатур 28212. [Документация ClamAV](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
+- **SHA-256 APK** `b98952741a92dc678c6c2b928c810a4e6d83cd4601c64c032babad0bdb92fb96` ([файл релиза](https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.4)).

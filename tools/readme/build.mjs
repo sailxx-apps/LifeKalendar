@@ -65,33 +65,57 @@ ${d.s}`;
   return k.svg(W, ch, 'How to install', body());
 }
 
-function button() {
+function button(label = S.download) {
   const body = () => {
-    const w = Math.ceil(62 + k.width(S.download, 16, 600) * 1.08 + 48);
+    const w = Math.ceil(62 + k.width(label, 16, 600) * 1.08 + 48);
     // Оранжевая: выделяется и на светлой, и на тёмной теме GitHub.
     return { w, s: `<rect x=".5" y=".5" width="${w - 1}" height="55" rx="28" fill="${P.accent}"/>
 <g transform="translate(26 16)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></g>
 <circle cx="${w - 28}" cy="28" r="3.4" fill="#fff"/>
-${k.text(62, 34, S.download, { size: 16, weight: 600, fill: '#fff' })}` };
+${k.text(62, 34, label, { size: 16, weight: 600, fill: '#fff' })}` };
   };
   const b = body();
-  return k.svg(Math.ceil(b.w), 56, S.download, b.s);
+  return k.svg(Math.ceil(b.w), 56, label, b.s);
 }
 
 // Вторая кнопка — веб-версия для компьютера: тёмная, с монитором.
-function desktop() {
-  const w = Math.ceil(62 + k.width(S.desktop, 16, 600) * 1.08 + 48);
-  return k.svg(w, 56, S.desktop, `<rect x=".5" y=".5" width="${w - 1}" height="55" rx="28" fill="#1C1C1E" stroke="#3A3A3E"/>
+function desktop(label = S.desktop) {
+  const w = Math.ceil(62 + k.width(label, 16, 600) * 1.08 + 48);
+  return k.svg(w, 56, label, `<rect x=".5" y=".5" width="${w - 1}" height="55" rx="28" fill="#1C1C1E" stroke="#3A3A3E"/>
 <g transform="translate(26 16)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6m-3-4v4"/></g>
 <circle cx="${w - 28}" cy="28" r="3.4" fill="${P.accent}"/>
-${k.text(62, 34, S.desktop, { size: 16, weight: 600, fill: '#fff' })}`);
+${k.text(62, 34, label, { size: 16, weight: 600, fill: '#fff' })}`);
 }
 
-await k.build(path.join(here, '../../assets'), () => ({
+function capsule(label, icon, compact = false) {
+  const h = compact ? 30 : 56;
+  const size = compact ? 12 : 16;
+  const textX = compact ? 33 : 62;
+  const rightInset = compact ? 30 : 48;
+  const w = Math.ceil(textX + k.width(label, size, 600) * 1.08 + rightInset);
+  const transform = compact ? 'translate(11 7) scale(.67)' : 'translate(26 16)';
+  return k.svg(w, h, label, `<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="${h / 2}" fill="#1C1C1E" stroke="#3A3A3E"/>
+<path transform="${transform}" d="${icon}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="${w - (compact ? 14 : 28)}" cy="${h / 2}" r="${compact ? 2.4 : 3.4}" fill="${P.accent}"/>
+${k.text(textX, compact ? 19 : 34, label, { size, weight: 600, fill: '#fff' })}`);
+}
+
+const releaseIcon = 'M20 13l-7 7-9-9V4h7l9 9ZM8.5 8.5h.01';
+const outDir = path.join(here, '../../assets');
+await k.build(outDir, () => ({
   'hero.svg': hero(),
   'features.svg': features(),
   'themes.svg': themes(),
   'steps.svg': steps(),
   'download.svg': button(),
   'desktop.svg': desktop(),
+}));
+
+await k.build(outDir, () => ({
+  'download-ru.svg': button('Скачать APK'),
+  'desktop-ru.svg': desktop('Для компьютера'),
+  'release.svg': capsule('Release notes', releaseIcon),
+  'release-ru.svg': capsule('О релизе', releaseIcon),
+  'android-lint.svg': capsule('Android Lint', 'm4 12 5 5L20 6', true),
+  'malware-scan.svg': capsule('ClamAV · 0 hits', 'M12 3 4 6v5c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6l-8-3ZM8.5 12l2.5 2.5 4.5-5', true),
 }));
