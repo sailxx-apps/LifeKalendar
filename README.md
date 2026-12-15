@@ -6,7 +6,7 @@
 
 LifeKalendar is a wallpaper that fills in one more day of the year every midnight. It works offline, has no ads or accounts, and sends no data.
 
-[Download APK](https://github.com/sailxx/LifeKalendar/releases/latest/download/LifeKalendar.apk) · [Use the desktop version](https://sailxx.github.io/LifeKalendar/)
+[Download APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [Use the desktop version](https://sailxx.github.io/LifeKalendar/)
 
 ## Features
 

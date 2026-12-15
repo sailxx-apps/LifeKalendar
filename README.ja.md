@@ -6,7 +6,7 @@
 
 LifeKalendar は、毎深夜に 1 年のもう 1 日を埋める壁紙です。オフラインで動作し、広告やアカウントがなく、データも送信されません。
 
-[ダウンロード APK](https://github.com/sailxx/LifeKalendar/releases/latest/download/LifeKalendar.apk) · [デスクトップ版を使用する](https://sailxx.github.io/LifeKalendar/)
+[ダウンロード APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [デスクトップ版を使用する](https://sailxx.github.io/LifeKalendar/)
 
 ## 特徴
 

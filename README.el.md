@@ -6,7 +6,7 @@
 
 Το LifeKalendar είναι μια ταπετσαρία που γεμίζει μια ακόμη μέρα του χρόνου κάθε μεσάνυχτα. Λειτουργεί εκτός σύνδεσης, δεν έχει διαφημίσεις ή λογαριασμούς και δεν στέλνει δεδομένα.
 
-[Κατεβάστε το APK](https://github.com/sailxx/LifeKalendar/releases/latest/download/LifeKalendar.apk) · [Χρησιμοποιήστε την έκδοση για υπολογιστές](https://sailxx.github.io/LifeKalendar/)
+[Κατεβάστε το APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [Χρησιμοποιήστε την έκδοση για υπολογιστές](https://sailxx.github.io/LifeKalendar/)
 
 ## Χαρακτηριστικά
 

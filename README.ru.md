@@ -6,7 +6,7 @@
 
 LifeKalendar — это обои, которые каждую полночь заполняют еще один день в году. Он работает в автономном режиме, не имеет рекламы или учетных записей и не отправляет данные.
 
-[Скачать APK](https://github.com/sailxx/LifeKalendar/releases/latest/download/LifeKalendar.apk) · [Используйте настольную версию](https://sailxx.github.io/LifeKalendar/)
+[Скачать APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [Используйте настольную версию](https://sailxx.github.io/LifeKalendar/)
 
 ## Функции
 

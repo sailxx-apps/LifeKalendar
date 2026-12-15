@@ -8,11 +8,12 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- Спросить, можно ли не ограничивать приложение в фоне -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
 
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Календарь-обои"
+        android:label="Life Calendar"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
         <activity
@@ -28,6 +29,17 @@
             android:name=".ThemeJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".ChristmasWallpaperService"
+            android:exported="true"
+            android:label="Christmas Calendar"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/christmas_wallpaper" />
+        </service>
 
         <receiver
             android:name=".UpdateReceiver"

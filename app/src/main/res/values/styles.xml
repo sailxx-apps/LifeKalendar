@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="SettingsWindowMotion">
+        <item name="android:windowEnterAnimation">@anim/settings_enter</item>
+        <item name="android:windowExitAnimation">@anim/settings_exit</item>
+    </style>
+</resources>

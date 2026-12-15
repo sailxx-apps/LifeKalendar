@@ -6,7 +6,7 @@
 
 LifeKalendar — це шпалери, які щопівночі заповнюють ще один день у році. Він працює в автономному режимі, не має реклами чи облікових записів і не надсилає дані.
 
-[Завантажити APK](https://github.com/sailxx/LifeKalendar/releases/latest/download/LifeKalendar.apk) · [Використовуйте настільну версію](https://sailxx.github.io/LifeKalendar/)
+[Завантажити APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [Використовуйте настільну версію](https://sailxx.github.io/LifeKalendar/)
 
 ## особливості
 

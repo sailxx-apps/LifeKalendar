@@ -15,14 +15,22 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
+import android.util.TypedValue
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.reflect.KProperty
 
 // Настройки: тема, размер, положение, язык подписей, куда ставить.
@@ -35,8 +43,15 @@ class Settings(private val p: SharedPreferences) {
     var nightAt by Pref(p, "nightAt", 21 * 60)
     var size by Pref(p, "size", 1)        // 0 S, 1 M, 2 L
     var place by Pref(p, "place", 0)      // 0 ниже часов, 1 по центру, 2 внизу
-    var lang by Pref(p, "lang", 0)        // 0 рус, 1 eng
+    var lang by Pref(p, "lang", 1)        // 0 рус, 1 eng
+    var appLanguage by Pref(p, "appLanguage", 0)  // 0 English, 1 Russian
     var target by Pref(p, "target", 0)    // 0 блокировка, 1 рабочий стол, 2 оба
+    var design by Pref(p, "design", 0)
+    var christmas by Pref(p, "christmas", 0)
+    var christmasPaletteIndex by Pref(p, "christmasPalette", 0)
+    internal val christmasPalette get() = ChristmasPalette.entries.getOrElse(christmasPaletteIndex) { ChristmasPalette.CRANBERRY }
+    var wallpaperAccent by Pref(p, "wallpaperAccent", 0)
+    var wallpaperText by Pref(p, "wallpaperText", 0)
     var enabled by Pref(p, "enabled", 0)
     var width by Pref(p, "width", 0)
     var height by Pref(p, "height", 0)
@@ -62,18 +77,79 @@ class Pref(private val p: SharedPreferences, private val key: String, private va
     operator fun setValue(o: Any, prop: KProperty<*>, v: Int) = p.edit().putInt(key, v).apply()
 }
 
-private class Palette(val bg: Int, val past: Int, val today: Int, val future: Int, val label: Int)
+internal class Palette(val bg: Int, val past: Int, val today: Int, val future: Int, val label: Int)
 
 private val palettes = listOf(
-    Palette(0xFF1C1C1E.toInt(), 0xFFF2F2F2.toInt(), 0xFFFF5A1F.toInt(), 0x38FFFFFF, 0x99FFFFFF.toInt()),
-    Palette(0xFFF2380F.toInt(), 0xFFFFD36B.toInt(), 0xFFFFFFFF.toInt(), 0x40000000, 0xB3FFE7B0.toInt()),
-    Palette(0xFFE6E6E6.toInt(), 0xFF262626.toInt(), 0xFFFF5A1F.toInt(), 0x2E000000, 0x99262626.toInt()),
+    Palette(0xFF08080A.toInt(), 0xFFF2F2F2.toInt(), 0xFFFF591C.toInt(), 0x38FFFFFF, 0xB3FFFFFF.toInt()),
+    Palette(0xFFB32C28.toInt(), 0xFFFFE6B3.toInt(), 0xFFFFFFFF.toInt(), 0x40000000, 0xFFFFD0C8.toInt()),
+    Palette(0xFFEDEAE7.toInt(), 0xFF262626.toInt(), 0xFFB43710.toInt(), 0x2E000000, 0xFF635753.toInt()),
 )
+internal enum class ChristmasPalette(
+    val title: Int, val highlight: Int, val middle: Int, val shadow: Int,
+    val snow: Int, val accent: Int, val muted: Int, today: Int,
+) {
+    CRANBERRY(
+        R.string.palette_cranberry, 0xFF9D2438.toInt(), 0xFF79172A.toInt(), 0xFF4F101F.toInt(),
+        0xFFFFF3E9.toInt(), Color.WHITE, 0xFFF0CCD2.toInt(), 0xFFFFC45C.toInt(),
+    ),
+    FIR(
+        R.string.palette_fir, 0xFF25634C.toInt(), 0xFF174838.toInt(), 0xFF0B2B23.toInt(),
+        0xFFE6FFF1.toInt(), 0xFFCCF8DF.toInt(), 0xFFACDCCA.toInt(), 0xFFFFDC86.toInt(),
+    ),
+    FROST(
+        R.string.palette_frost, 0xFF2E5683.toInt(), 0xFF1E3D60.toInt(), 0xFF101F3E.toInt(),
+        0xFFEDF8FF.toInt(), 0xFFC9EDFF.toInt(), 0xFFBCD7EF.toInt(), 0xFFA8E7FF.toInt(),
+    ),
+    PLUM(
+        R.string.palette_plum, 0xFF794270.toInt(), 0xFF572E58.toInt(), 0xFF30182F.toInt(),
+        0xFFFFF1FA.toInt(), 0xFFFFD5ED.toInt(), 0xFFEDC3DF.toInt(), 0xFFFFB6DD.toInt(),
+    );
+
+    val calendar = Palette(middle, snow, today, (snow and 0xFFFFFF) or 0x42000000, muted)
+
+    fun background() = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR, intArrayOf(highlight, middle, shadow),
+    )
+}
+
+enum class WallpaperDesign(val title: Int) {
+    DOTS(R.string.design_dots),
+    TILES(R.string.design_mosaic),
+    RINGS(R.string.design_orbit),
+}
 
 private val monthsRu = listOf("Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек")
 private val monthsEn = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 object Wallpaper {
+    private val labelTypeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val staticArtworkScale by lazy {
+        // Android enlarges image wallpapers around the display center. Live wallpapers use their surface as-is.
+        val system = Resources.getSystem()
+        val id = system.getIdentifier("config_wallpaperMaxScale", "dimen", "android")
+        val value = TypedValue()
+        if (id != 0) system.getValue(id, value, true)
+        if (value.type == TypedValue.TYPE_FLOAT && value.float.isFinite() && value.float > 1f) {
+            1f / value.float
+        } else {
+            1f
+        }
+    }
+
+    private data class ArtworkLayout(
+        val left: Float, val top: Float, val width: Float,
+        val pitch: Float, val verticalPitch: Float, val footerHeight: Float,
+    ) {
+        val monthWidth = pitch * 7
+        val columnGap = (width - 3 * monthWidth) / 2
+        val labelHeight = verticalPitch * 1.5f
+        val rowGap = verticalPitch * 1.1f
+        val monthHeight = labelHeight + 5 * verticalPitch
+        val height = 4 * monthHeight + 3 * rowGap + footerHeight
+    }
+
+    fun backgroundColor(theme: Int) = palettes[theme].bg
+
     fun screen(ctx: Context): Pair<Int, Int> {
         val s = Settings.of(ctx)
         if (s.width > 0 && s.height > 0) return s.width to s.height
@@ -123,107 +199,237 @@ object Wallpaper {
         return t.coerceIn(0, 2)
     }
 
-    // Рисуем в 2x и даунскейлим с фильтрацией — штатный AA Skia мылит тонкие точки,
-    // супersampling даёт заметно более чёткий край на любом экране.
-    private const val SS = 2
+    private fun artworkLayout(s: Settings, w: Int, h: Int, dashboard: Boolean): ArtworkLayout {
+        // Сетка 3×4 месяца, в каждом точки по 7 в ряд (до 5 рядов).
+        var gridW = w * if (dashboard) 0.98f else 0.90f
+        // Планшет или складной экран почти квадратный: сетка по ширине не влезла бы по высоте, ужимаем её.
+        // Высота сетки растёт прямо пропорционально ширине, поэтому достаточно одного пересчёта.
+        val wideScreen = w >= h
+        val maxH = h * when {
+            dashboard -> 0.98f
+            s.place == 1 -> 0.80f
+            s.place == 2 || wideScreen -> 0.70f
+            else -> 0.55f
+        }
+        val verticalScale = if (dashboard) 1.25f else 1.04f
+        val footerUnits = if (dashboard) 0f else 2.6f
+        val fullH = gridW * 0.86f / 21 * ((4 * 6.5f + 3 * 1.1f) * verticalScale + footerUnits)
+        if (fullH > maxH) gridW *= maxH / fullH
+        gridW *= if (dashboard) 0.94f else when (s.size) {
+            0 -> 0.60f
+            2 -> 0.80f
+            else -> 0.69f
+        }
+        val pitch = gridW * 0.86f / 21
+        val verticalPitch = pitch * verticalScale
+        val footerH = pitch * footerUnits
+        val gridH = 29.3f * verticalPitch + footerH
+        val centeredTop = (h - gridH) / 2
+        val top = if (dashboard) centeredTop else {
+            val wallpaperTop = when (s.place) {
+                1 -> centeredTop
+                2 -> h * 0.87f - gridH
+                else -> centeredTop + if (wideScreen) 0f else minOf(h * 0.06f, w * 0.13f)
+            }
+            wallpaperTop - minOf(h * 0.035f, w * 0.075f)
+        }
+        return ArtworkLayout((w - gridW) / 2, top, gridW, pitch, verticalPitch, footerH)
+    }
 
-    fun render(ctx: Context, w: Int, h: Int, date: LocalDate = LocalDate.now()): Bitmap {
-        val big = renderAt(ctx, w * SS, h * SS, date)
-        val bmp = Bitmap.createScaledBitmap(big, w, h, true)
-        big.recycle()
+    private fun ArtworkLayout.compensateForStaticZoom(w: Int, h: Int): ArtworkLayout {
+        val scale = staticArtworkScale
+        val centerX = w / 2f
+        val centerY = h / 2f
+        return ArtworkLayout(
+            centerX + (left - centerX) * scale, centerY + (top - centerY) * scale,
+            width * scale, pitch * scale, verticalPitch * scale, footerHeight * scale,
+        )
+    }
+
+    fun drawDashboard(ctx: Context, canvas: Canvas, w: Int, h: Int, date: LocalDate, christmas: Boolean) {
+        val settings = Settings.of(ctx)
+        val palette = if (christmas) settings.christmasPalette.calendar else palettes[theme(ctx)]
+        artworkLayout(settings, w, h, dashboard = true).draw(
+            canvas, settings, palette, date, dashboard = true, christmas = christmas,
+        )
+    }
+
+    fun drawChristmas(ctx: Context, canvas: Canvas, w: Int, h: Int, date: LocalDate) {
+        val settings = Settings.of(ctx)
+        val palette = settings.christmasPalette
+        drawChristmasBackground(canvas, w, h, palette)
+        artworkLayout(settings, w, h, dashboard = false).draw(
+            canvas, settings, palette.calendar, date, dashboard = false, christmas = true,
+        )
+    }
+
+    fun render(
+        ctx: Context, w: Int, h: Int, date: LocalDate = LocalDate.now(), christmas: Boolean = false,
+    ): Bitmap {
+        val settings = Settings.of(ctx)
+        val festive = settings.christmasPalette.takeIf { christmas }
+        val palette = festive?.calendar ?: palettes[theme(ctx)]
+        val baseLayout = artworkLayout(settings, w, h, dashboard = false)
+        val layout = if (christmas) baseLayout else baseLayout.compensateForStaticZoom(w, h)
+        // Supersample only the artwork. Two exact half-size passes average the full 4×4 sample grid.
+        val artLeft = floor(layout.left - layout.pitch / 4).toInt().coerceAtLeast(0)
+        val artTop = (floor(layout.top).toInt() - 1).coerceAtLeast(0)
+        val artW = ceil(layout.left + layout.width + layout.pitch / 4).toInt().coerceAtMost(w) - artLeft
+        val artH = (ceil(layout.top + layout.height).toInt() + 1).coerceAtMost(h) - artTop
+        val artPixels = artW.toLong() * artH
+        val samples = when {
+            artPixels * 16 <= 16_000_000 -> 4
+            artPixels * 4 <= 16_000_000 -> 2
+            else -> 1
+        }
+        var artwork = Bitmap.createBitmap(artW * samples, artH * samples, Bitmap.Config.ARGB_8888)
+        val c = Canvas(artwork).apply {
+            scale(samples.toFloat(), samples.toFloat())
+            translate(-artLeft.toFloat(), -artTop.toFloat())
+        }
+        layout.draw(c, settings, palette, date, dashboard = false, christmas = christmas)
+        while (artwork.width > artW) {
+            val smaller = Bitmap.createScaledBitmap(artwork, artwork.width / 2, artwork.height / 2, true)
+            artwork.recycle()
+            artwork = smaller
+        }
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val output = Canvas(bmp)
+        if (festive != null) drawChristmasBackground(output, w, h, festive) else output.drawColor(palette.bg)
+        output.drawBitmap(artwork, artLeft.toFloat(), artTop.toFloat(), null)
+        artwork.recycle()
         return bmp
     }
 
-    private fun renderAt(ctx: Context, w: Int, h: Int, date: LocalDate): Bitmap {
-        val s = Settings.of(ctx)
-        val pal = palettes[theme(ctx)]
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        c.drawColor(pal.bg)
-
-        // Сетка 3×4 месяца, в каждом точки по 7 в ряд (до 5 рядов).
-        var gridW = w * listOf(0.58f, 0.68f, 0.80f)[s.size.coerceIn(0, 2)]
-        // Планшет или складной экран почти квадратный: сетка по ширине не влезла бы по высоте, ужимаем её.
-        // Высота сетки растёт прямо пропорционально ширине, поэтому достаточно одного пересчёта.
-        val maxH = h * listOf(0.50f, 0.80f, 0.70f)[s.place.coerceIn(0, 2)]
-        val fullH = gridW * 0.86f / 21 * (4 * 6.5f + 3 * 1.1f + 2.6f) // шаг точки = gridW·0.86/21
-        if (fullH > maxH) gridW *= maxH / fullH
-        val colGap = gridW * 0.07f
-        val monthW = (gridW - 2 * colGap) / 3
-        val pitch = monthW / 7
+    private fun ArtworkLayout.draw(
+        c: Canvas, s: Settings, pal: Palette, date: LocalDate, dashboard: Boolean, christmas: Boolean,
+    ) {
+        val design = WallpaperDesign.entries.getOrElse(s.design) { WallpaperDesign.DOTS }
         val r = pitch * 0.30f
-        val labelH = pitch * 1.5f
-        val rowGap = pitch * 1.1f
-        val monthH = labelH + 5 * pitch
-        val footerH = pitch * 2.6f
-        val gridH = 4 * monthH + 3 * rowGap + footerH
-
-        val top = when (s.place) {
-            1 -> (h - gridH) / 2
-            2 -> h * 0.86f - gridH
-            else -> h * 0.40f
-        }
-        val left = (w - gridW) / 2
-
         val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+        val today = Paint(Paint.ANTI_ALIAS_FLAG)
+        val todayColor = s.wallpaperAccent.takeIf { !christmas && it != 0 } ?: pal.today
+        val innerColor = when (todayColor) {
+            Color.WHITE -> Color.WHITE
+            else -> Color.rgb(
+                (Color.red(todayColor) + 255) / 2,
+                (Color.green(todayColor) + 255) / 2,
+                (Color.blue(todayColor) + 255) / 2,
+            )
+        }
+        val edgeColor = if (todayColor == Color.WHITE) 0xFFFFBC81.toInt() else todayColor
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = labelTypeface
             textSize = pitch * 0.78f
         }
         val names = if (s.lang == 1) monthsEn else monthsRu
-        val year = date.year
+        val currentMonth = date.monthValue
+        val currentDay = date.dayOfMonth
+        val customText = if (christmas) 0 else s.wallpaperText
 
         for (m in 0 until 12) {
-            val x0 = left + (m % 3) * (monthW + colGap)
-            val y0 = top + (m / 3) * (monthH + rowGap)
-            text.color = if (m + 1 == date.monthValue) pal.past else pal.label
+            val month = m + 1
+            val x0 = left + (m % 3) * (monthWidth + columnGap)
+            val y0 = top + (m / 3) * (monthHeight + rowGap)
+            text.color = when {
+                customText != 0 -> customText
+                month == currentMonth -> pal.past
+                else -> pal.label
+            }
             c.drawText(names[m], x0 + pitch / 2 - r, y0 + text.textSize, text)
 
-            val days = LocalDate.of(year, m + 1, 1).lengthOfMonth()
+            val days = java.time.Month.of(month).length(date.isLeapYear)
             for (d in 1..days) {
-                val day = LocalDate.of(year, m + 1, d)
-                dot.color = when {
-                    day == date -> pal.today
-                    day.isBefore(date) -> pal.past
-                    else -> pal.future
-                }
+                val past = month < currentMonth || month == currentMonth && d < currentDay
+                dot.color = if (past) pal.past else pal.future
                 val i = d - 1
-                c.drawCircle(x0 + (i % 7) * pitch + pitch / 2, y0 + labelH + (i / 7) * pitch + pitch / 2, r, dot)
+                val x = x0 + (i % 7) * pitch + pitch / 2
+                val y = y0 + labelHeight + (i / 7 + 0.5f) * verticalPitch
+                if (month == currentMonth && d == currentDay) {
+                    today.shader = RadialGradient(
+                        x - r * 0.17f, y - r * 0.19f, r * 1.18f,
+                        intArrayOf(innerColor, todayColor, edgeColor),
+                        floatArrayOf(0f, if (todayColor == Color.WHITE) 0.53f else 0.78f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                    c.drawCircle(x, y, r, today)
+                } else when (design) {
+                    WallpaperDesign.DOTS -> c.drawCircle(x, y, r, dot)
+                    WallpaperDesign.TILES -> c.drawRoundRect(
+                        x - r, y - r, x + r, y + r, r * 0.45f, r * 0.45f, dot,
+                    )
+                    WallpaperDesign.RINGS -> {
+                        dot.style = Paint.Style.STROKE
+                        dot.strokeWidth = r * 0.31f
+                        c.drawCircle(x, y, r * 0.83f, dot)
+                        dot.style = Paint.Style.FILL
+                        if (past) c.drawCircle(x, y, r * 0.23f, dot)
+                    }
+                }
             }
         }
 
-        // Подпись: сколько дней осталось и процент года.
-        val len = date.lengthOfYear()
-        val left2 = len - date.dayOfYear
-        val pct = date.dayOfYear * 100 / len
-        val a = if (s.lang == 1) "${left2}d left" else "осталось $left2 дн."
-        val b = "  ·  $pct%"
-        text.textSize = pitch * 0.85f
-        val wa = text.measureText(a)
-        val wb = text.measureText(b)
-        val ty = top + gridH - pitch * 0.6f
-        var tx = (w - wa - wb) / 2
-        text.color = pal.today
-        c.drawText(a, tx, ty, text)
-        tx += wa
-        text.color = pal.label
-        c.drawText(b, tx, ty, text)
-        return bmp
+        if (!dashboard) {
+            val daysLeft = date.lengthOfYear() - date.dayOfYear
+            val pct = date.dayOfYear * 100 / date.lengthOfYear()
+            val a = if (s.lang == 1) "${daysLeft}d left" else "осталось $daysLeft дн."
+            val b = "  ·  $pct%"
+            text.textSize = pitch * 0.85f
+            val wa = text.measureText(a)
+            val wb = text.measureText(b)
+            val ty = top + height - pitch * 0.6f
+            val tx = left + (width - wa - wb) / 2
+            text.color = todayColor
+            c.drawText(a, tx, ty, text)
+            text.color = customText.takeIf { it != 0 } ?: pal.label
+            c.drawText(b, tx + wa, ty, text)
+        }
+
+    }
+
+    private fun drawChristmasBackground(canvas: Canvas, w: Int, h: Int, palette: ChristmasPalette) {
+        palette.background().apply { setBounds(0, 0, w, h) }.draw(canvas)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val path = Path()
+        // A quiet fir silhouette frames the base below the calendar.
+        for (index in 0..10) {
+            val x = w * index / 10f
+            val size = h * (0.046f + ((index * 7) % 6) * 0.009f)
+            val half = w * (0.066f + (index % 3) * 0.012f)
+            paint.color = palette.shadow
+            paint.alpha = if (index % 2 == 0) 255 else 200
+            path.rewind()
+            path.moveTo(x, h - size)
+            path.lineTo(x + half * 0.64f, h - size * 0.52f)
+            path.lineTo(x + half * 0.38f, h - size * 0.53f)
+            path.lineTo(x + half, h.toFloat())
+            path.lineTo(x - half, h.toFloat())
+            path.lineTo(x - half * 0.38f, h - size * 0.53f)
+            path.lineTo(x - half * 0.64f, h - size * 0.52f)
+            path.close()
+            canvas.drawPath(path, paint)
+        }
     }
 
     fun apply(ctx: Context, force: Boolean = true) {
         val s = Settings.of(ctx)
-        val key = "${LocalDate.now()}|${theme(ctx)}"
-        if (!force && key == s.applied) return
+        if (s.christmas == 1) return
         val (w, h) = screen(ctx)
-        val bmp = render(ctx, w, h)
+        val date = LocalDate.now()
+        val key = "${date}|${theme(ctx)}|${s.design}|${s.wallpaperAccent}|${s.wallpaperText}|${s.size}|${s.place}|${s.lang}|${s.target}|${w}x$h|11"
+        if (!force && key == s.applied) return
+        val bmp = render(ctx, w, h, date)
         val flags = when (s.target) {
             1 -> WallpaperManager.FLAG_SYSTEM
             2 -> WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
             else -> WallpaperManager.FLAG_LOCK
         }
-        WallpaperManager.getInstance(ctx).setBitmap(bmp, null, true, flags)
-        bmp.recycle()
+        try {
+            if (s.christmas == 1) return
+            WallpaperManager.getInstance(ctx).setBitmap(bmp, null, true, flags)
+        } finally {
+            bmp.recycle()
+        }
         s.applied = key
         s.lastRun = System.currentTimeMillis()
     }
@@ -238,6 +444,10 @@ object Wallpaper {
     // Точный будильник: неточный в режиме сна Android откладывает на часы — из-за этого обои не менялись в полночь.
     fun schedule(ctx: Context) {
         val s = Settings.of(ctx)
+        if (s.christmas == 1) {
+            cancel(ctx)
+            return
+        }
         val zone = ZoneId.systemDefault()
         val now = LocalDateTime.now(zone)
         val times = mutableListOf(now.toLocalDate().plusDays(1).atStartOfDay())
@@ -335,7 +545,8 @@ class ThemeJob : JobService() {
 
 class UpdateReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (Settings.of(ctx).enabled == 0) return
+        val s = Settings.of(ctx)
+        if (s.enabled == 0 || s.christmas == 1) return
         val pending = goAsync()
         Thread {
             try {

@@ -6,7 +6,7 @@
 
 LifeKalendar는 매 자정마다 일년 중 하루를 더 채워주는 배경화면입니다. 오프라인으로 작동하고 광고나 계정이 없으며 데이터를 보내지 않습니다.
 
-[APK 다운로드](https://github.com/sailxx/LifeKalendar/releases/latest/download/LifeKalendar.apk) · [데스크톱 버전을 사용하세요](https://sailxx.github.io/LifeKalendar/)
+[APK 다운로드](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [데스크톱 버전을 사용하세요](https://sailxx.github.io/LifeKalendar/)
 
 ## 특징
 
