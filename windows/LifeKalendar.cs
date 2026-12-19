@@ -13,13 +13,17 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Security.Cryptography;
+using System.Web.Script.Serialization;
+using System.ComponentModel;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Календарь-обои")]
 [assembly: AssemblyProduct("LifeKalendar")]
-[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyInformationalVersion("1.5")]
 
 // Настройки: те же поля, что в Settings на Android, плюс мониторы. Хранятся в settings.ini.
 class Settings
@@ -49,6 +53,7 @@ class Settings
 
     void Set(string key, int v)
     {
+        if (v < 0 || (key == "dayAt" || key == "nightAt" ? v >= 1440 : key == "lang" || key == "monitors" || key == "enabled" ? v > 1 : v > 2)) return;
         switch (key)
         {
             case "theme": Theme = v; break;
@@ -183,22 +188,25 @@ static class Kalendar
         var screens = Screens(s, out all);
         int w = Math.Max(1, (int)Math.Round(all.Width * scale));
         int h = Math.Max(1, (int)Math.Round(all.Height * scale));
-        float ss = scale * SS;
-        var bmp = new Bitmap(w * SS, h * SS);
+        int factor = (long)w * h > 16000000 ? 1 : SS;
+        float ss = scale * factor;
+        var bmp = new Bitmap(w * factor, h * factor);
         using (var g = Graphics.FromImage(bmp))
         {
             g.Clear(Pals[theme].Bg);
             foreach (var r in screens)
                 Draw(g, new RectangleF((r.X - all.X) * ss, (r.Y - all.Y) * ss, r.Width * ss, r.Height * ss), s, theme, date);
         }
-        return Downscale(bmp, w, h);
+        return factor == 1 ? bmp : Downscale(bmp, w, h);
     }
 
     public static Bitmap Render(Settings s, int theme, DateTime date, int w, int h)
     {
-        var bmp = new Bitmap(w * SS, h * SS);
-        using (var g = Graphics.FromImage(bmp)) Draw(g, new RectangleF(0, 0, w * SS, h * SS), s, theme, date);
-        return Downscale(bmp, w, h);
+        if (w <= 0 || h <= 0 || (long)w * h > 100000000) throw new ArgumentOutOfRangeException("Wallpaper dimensions");
+        int factor = (long)w * h > 16000000 ? 1 : SS;
+        var bmp = new Bitmap(w * factor, h * factor);
+        using (var g = Graphics.FromImage(bmp)) Draw(g, new RectangleF(0, 0, w * factor, h * factor), s, theme, date);
+        return factor == 1 ? bmp : Downscale(bmp, w, h);
     }
 
     // Сетка: широкий монитор — 4×3 месяца, ультраширокий — 6×2, вертикальный — 3×4. Размеры в шагах точки p.
@@ -269,7 +277,7 @@ static class Kalendar
             g.DrawString(s, f, b, x, baseline - size * Ascent, StringFormat.GenericTypographic);
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern bool SystemParametersInfo(int action, int param, string value, int flags);
 
     static string AppliedFile { get { return Path.Combine(Settings.Dir, "applied"); } }
@@ -308,9 +316,7 @@ static class Kalendar
         if (!force && File.Exists(AppliedFile) && File.ReadAllText(AppliedFile).Trim() == key) return;
 
         Directory.CreateDirectory(Settings.Dir);
-        foreach (var old in Directory.GetFiles(Settings.Dir, "wallpaper-*.png")) TryDelete(old);
-        foreach (var old in Directory.GetFiles(Settings.Dir, "lock-*.png")) TryDelete(old);
-        string stamp = now.ToString("yyyyMMdd-HHmmss");
+        string stamp = now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N");
 
         if (s.Target != 1)
         {
@@ -324,7 +330,8 @@ static class Kalendar
                 k.SetValue("WallpaperStyle", screens.Length > 1 ? "22" : "10");
                 k.SetValue("TileWallpaper", "0");
             }
-            SystemParametersInfo(20, 0, file, 3);
+            if (!SystemParametersInfo(20, 0, file, 3)) throw new Win32Exception(Marshal.GetLastWin32Error());
+            RemoveOld("wallpaper-*.png", file);
         }
         if (s.Target != 0)
         {
@@ -332,8 +339,15 @@ static class Kalendar
             string file = Path.Combine(Settings.Dir, "lock-" + stamp + ".png");
             using (var bmp = Render(s, theme, now, p.Width, p.Height)) bmp.Save(file, ImageFormat.Png);
             SetLockScreen(file);
+            RemoveOld("lock-*.png", file);
         }
         File.WriteAllText(AppliedFile, key);
+    }
+
+    static void RemoveOld(string pattern, string keep)
+    {
+        foreach (var old in Directory.GetFiles(Settings.Dir, pattern))
+            if (!old.Equals(keep, StringComparison.OrdinalIgnoreCase)) TryDelete(old);
     }
 
     static void TryDelete(string f)
@@ -355,16 +369,19 @@ static class Kalendar
             "[void][Windows.System.UserProfile.LockScreen,Windows.System.UserProfile,ContentType=WindowsRuntime];" +
             "$t=$op.MakeGenericMethod([Windows.Storage.StorageFile]).Invoke($null,@([Windows.Storage.StorageFile]::GetFileFromPathAsync('" + file.Replace("'", "''") + "')));" +
             "$t.Wait();$a=$ac.Invoke($null,@([Windows.System.UserProfile.LockScreen]::SetImageFileAsync($t.Result)));$a.Wait()";
-        var psi = new ProcessStartInfo("powershell.exe",
-            "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)));
+        var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            "-NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)));
         psi.CreateNoWindow = true;
         psi.UseShellExecute = false;
         psi.RedirectStandardError = true;
         using (var pr = Process.Start(psi))
         {
-            string err = pr.StandardError.ReadToEnd();
-            if (!pr.WaitForExit(60000)) pr.Kill();
-            if (pr.ExitCode != 0) throw new Exception("Экран блокировки: " + err.Trim());
+            var errors = new StringBuilder();
+            pr.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e) { if (e.Data != null) errors.AppendLine(e.Data); };
+            pr.BeginErrorReadLine();
+            if (!pr.WaitForExit(60000)) { pr.Kill(); throw new TimeoutException("Экран блокировки: превышено время ожидания"); }
+            pr.WaitForExit();
+            if (pr.ExitCode != 0) throw new Exception("Экран блокировки: " + errors.ToString().Trim());
         }
     }
 
@@ -743,50 +760,177 @@ class Preview : Control
 // Проверка и установка новой версии с GitHub Releases.
 static class Updater
 {
-    const string Repo = "sailxx/LifeKalendar";
+    const string Repo = "sailxx-apps/LifeKalendar";
+    const int MaxAsset = 32 * 1024 * 1024;
+    public const string PublicVersion = "1.5";
 
     public static Version Current { get { return Assembly.GetExecutingAssembly().GetName().Version; } }
 
-    // Версия в виде «1.7» (нулевые хвосты убираем).
-    public static string Show(Version v) { return v.Revision > 0 ? v.ToString() : v.Build > 0 ? v.ToString(3) : v.ToString(2); }
+    public sealed class Release
+    {
+        public string Name;
+        public Asset Exe;
+        public Version Build;
+    }
+    public sealed class Asset
+    {
+        public string Url, Digest;
+        public int Size;
+    }
+
+    static byte[] ReadBytes(string url, int max)
+    {
+        ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
+        for (int i = 0; i < 5; i++)
+        {
+            var uri = new Uri(url);
+            if (uri.Scheme != Uri.UriSchemeHttps || !(uri.Host == "api.github.com" || uri.Host == "github.com" || uri.Host == "release-assets.githubusercontent.com" || uri.Host == "objects.githubusercontent.com"))
+                throw new IOException("Untrusted update host");
+            var req = (HttpWebRequest)WebRequest.Create(uri);
+            req.UserAgent = "LifeKalendar";
+            req.Timeout = req.ReadWriteTimeout = 15000;
+            req.AllowAutoRedirect = false;
+            using (var response = (HttpWebResponse)req.GetResponse())
+            {
+                int status = (int)response.StatusCode;
+                if (status >= 300 && status < 400)
+                {
+                    url = new Uri(uri, response.Headers["Location"]).AbsoluteUri;
+                    continue;
+                }
+                if (status != 200 || response.ContentLength > max) throw new IOException("Invalid update response");
+                using (var stream = response.GetResponseStream())
+                using (var output = new MemoryStream())
+                {
+                    byte[] buffer = new byte[16384];
+                    int n;
+                    while ((n = stream.Read(buffer, 0, buffer.Length)) != 0)
+                    {
+                        if (output.Length + n > max) throw new IOException("Update is too large");
+                        output.Write(buffer, 0, n);
+                    }
+                    return output.ToArray();
+                }
+            }
+        }
+        throw new IOException("Too many update redirects");
+    }
+
+    static Asset FindAsset(Dictionary<string, object> release, string tag, string name)
+    {
+        foreach (object value in (System.Collections.IEnumerable)release["assets"])
+        {
+            var item = (Dictionary<string, object>)value;
+            if (!string.Equals(item["name"] as string, name, StringComparison.Ordinal)) continue;
+            object digest;
+            if (!item.TryGetValue("digest", out digest) || !Regex.IsMatch(digest as string ?? "", "^sha256:[0-9a-fA-F]{64}$"))
+                throw new IOException("Missing update digest");
+            return new Asset { Url = "https://github.com/" + Repo + "/releases/download/" + Uri.EscapeDataString(tag) + "/" + name,
+                Digest = ((string)digest).Substring(7), Size = Convert.ToInt32(item["size"]) };
+        }
+        return null;
+    }
+
+    static byte[] Verified(Asset asset, int max)
+    {
+        if (asset == null || asset.Size > max) throw new IOException("Invalid update asset size");
+        var bytes = ReadBytes(asset.Url, max);
+        using (var sha = SHA256.Create())
+        {
+            string hash = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "");
+            if (bytes.Length == 0 || (asset.Size > 0 && bytes.Length != asset.Size) || !hash.Equals(asset.Digest, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Update checksum mismatch");
+        }
+        return bytes;
+    }
 
     // Последняя версия на GitHub или null, если проверить не вышло.
-    public static Version Latest()
+    public static Release Latest()
     {
         try
         {
-            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
-            // Страница /releases/latest перенаправляет на /releases/tag/vX.Y: читаем версию из адреса, без лимитов API.
-            var req = (HttpWebRequest)WebRequest.Create("https://github.com/" + Repo + "/releases/latest");
-            req.UserAgent = "LifeKalendar";
-            req.Method = "HEAD";
-            req.AllowAutoRedirect = false;
-            req.Timeout = 10000;
-            using (var r = (HttpWebResponse)req.GetResponse())
+            var json = Encoding.UTF8.GetString(ReadBytes("https://api.github.com/repos/" + Repo + "/releases/latest", 1024 * 1024));
+            var release = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+            string tag = release["tag_name"] as string;
+            var match = Regex.Match(tag ?? "", @"^(?:lifekalendar-)?v([0-9]+(?:\.[0-9]+){1,3})$");
+            Version pub;
+            if (!match.Success || !Version.TryParse(match.Groups[1].Value, out pub)) return null;
+            var exe = FindAsset(release, tag, "LifeKalendar.exe");
+            if (exe == null) return null;
+            var metadata = FindAsset(release, tag, "WindowsVersion.txt");
+            Version build = null;
+            if (metadata != null)
             {
-                var m = Regex.Match(r.Headers["Location"] ?? "", "/tag/v?([0-9.]+)$");
-                Version v;
-                return m.Success && Version.TryParse(m.Groups[1].Value, out v) ? v : null;
+                if (!Version.TryParse(Encoding.UTF8.GetString(Verified(metadata, 128)).Trim(), out build) || build <= Current) return null;
             }
+            else if (pub <= new Version(PublicVersion)) return null;
+            return new Release { Name = pub.ToString(), Exe = exe, Build = build };
         }
-        catch { return null; }
+        catch
+        {
+            try { return LatestFromChecksums(); }
+            catch { return null; }
+        }
+    }
+
+    // GitHub limits unauthenticated API requests. The release page and checksum file use HTTPS and a fixed tag.
+    static Release LatestFromChecksums()
+    {
+        var req = (HttpWebRequest)WebRequest.Create("https://github.com/" + Repo + "/releases/latest");
+        req.UserAgent = "LifeKalendar";
+        req.Method = "HEAD";
+        req.AllowAutoRedirect = false;
+        req.Timeout = 10000;
+        string tag;
+        using (var response = (HttpWebResponse)req.GetResponse())
+        {
+            var location = new Uri(req.RequestUri, response.Headers["Location"]);
+            string prefix = "/" + Repo + "/releases/tag/";
+            if (location.Scheme != Uri.UriSchemeHttps || location.Host != "github.com" || !location.AbsolutePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+            tag = Uri.UnescapeDataString(location.AbsolutePath.Substring(prefix.Length));
+        }
+        var match = Regex.Match(tag, @"^(?:lifekalendar-)?v([0-9]+(?:\.[0-9]+){1,3})$");
+        Version pub;
+        if (!match.Success || !Version.TryParse(match.Groups[1].Value, out pub)) return null;
+        string root = "https://github.com/" + Repo + "/releases/download/" + Uri.EscapeDataString(tag) + "/";
+        string manifest = Encoding.UTF8.GetString(ReadBytes(root + "SHA256SUMS.txt", 65536)).TrimStart('\uFEFF');
+        var files = new Dictionary<string, Asset>(StringComparer.Ordinal);
+        foreach (string line in manifest.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var entry = Regex.Match(line, @"^([A-Fa-f0-9]{64})\s+\*?([A-Za-z0-9._-]+)$");
+            if (!entry.Success) throw new IOException("Invalid checksum manifest");
+            string name = entry.Groups[2].Value;
+            files.Add(name, new Asset { Url = root + name, Digest = entry.Groups[1].Value });
+        }
+        Asset exe, metadata;
+        if (!files.TryGetValue("LifeKalendar.exe", out exe)) return null;
+        Version build = null;
+        if (files.TryGetValue("WindowsVersion.txt", out metadata))
+        {
+            if (!Version.TryParse(Encoding.UTF8.GetString(Verified(metadata, 128)).Trim(), out build) || build <= Current) return null;
+        }
+        else if (pub <= new Version(PublicVersion)) return null;
+        return new Release { Name = pub.ToString(), Exe = exe, Build = build };
     }
 
     // Скачивает новый exe рядом, подменяет работающий (его можно переименовать) и возвращает путь для перезапуска.
-    public static string Download()
+    public static string Download(Release release)
     {
-        ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
-        string exe = Application.ExecutablePath, neu = exe + ".new", old = exe + ".old";
-        using (var wc = new WebClient())
+        string exe = Application.ExecutablePath, neu = exe + "." + Guid.NewGuid().ToString("N") + ".new", old = exe + ".old";
+        try
         {
-            wc.Headers[HttpRequestHeader.UserAgent] = "LifeKalendar";
-            wc.DownloadFile("https://github.com/" + Repo + "/releases/latest/download/LifeKalendar.exe", neu);
+            var bytes = Verified(release.Exe, MaxAsset);
+            using (var f = new FileStream(neu, FileMode.CreateNew, FileAccess.Write, FileShare.None)) f.Write(bytes, 0, bytes.Length);
+            var assembly = AssemblyName.GetAssemblyName(neu);
+            if (assembly.Name != Assembly.GetExecutingAssembly().GetName().Name || assembly.Version <= Current ||
+                (release.Build != null && assembly.Version != release.Build)) throw new IOException("Unexpected Windows application version");
+            if (File.Exists(old)) File.Delete(old);
+            File.Move(exe, old);
+            try { File.Move(neu, exe); }
+            catch { File.Move(old, exe); throw; }
+            return exe;
         }
-        if (new FileInfo(neu).Length < 100000) { File.Delete(neu); throw new IOException("Скачался неполный файл"); }
-        if (File.Exists(old)) File.Delete(old);
-        File.Move(exe, old);
-        File.Move(neu, exe);
-        return exe;
+        finally { if (File.Exists(neu)) File.Delete(neu); }
     }
 
     public static void CleanUp()
@@ -811,6 +955,8 @@ class MainForm : Form
     readonly Label version = new Label();
     readonly Btn update;
     DateTime checkedAt;
+    Updater.Release availableUpdate;
+    string previewKey;
     string lastError;
     int busy;
 
@@ -837,7 +983,7 @@ class MainForm : Form
 
         Add(new Label { Text = "Календарь-обои", Font = new Font("Segoe UI Semibold", 20f), AutoSize = true, Location = new Point(P(28), P(22)) });
         Add(new Label { Text = "Год точками на рабочем столе. Обновляется сам каждый день,\nтему можно менять вместе с Windows или по расписанию.", ForeColor = Ui.Dim, AutoSize = true, Location = new Point(P(30), P(66)) });
-        version.Text = "v" + Updater.Show(Updater.Current);
+        version.Text = "v" + Updater.PublicVersion;
         version.ForeColor = Ui.Dim;
         version.AutoSize = true;
         version.Location = new Point(P(292), P(36));
@@ -919,10 +1065,11 @@ class MainForm : Form
         ThreadPool.QueueUserWorkItem(delegate
         {
             var v = Updater.Latest();
-            if (v == null || v <= Updater.Current) return;
+            if (v == null) return;
             BeginInvoke((Action)delegate
             {
-                update.Text = "Обновить до v" + Updater.Show(v);
+                availableUpdate = v;
+                update.Text = "Обновить до v" + v.Name;
                 update.Visible = true;
             });
         });
@@ -937,11 +1084,11 @@ class MainForm : Form
         {
             try
             {
-                string exe = Updater.Download();
+                string exe = Updater.Download(availableUpdate);
                 BeginInvoke((Action)delegate
                 {
                     // Старая копия закрывается, новая запускается через пару секунд: иначе она примет себя за вторую.
-                    Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & start \"\" \"" + exe + "\"") { CreateNoWindow = true, UseShellExecute = false });
+                    Process.Start(new ProcessStartInfo(exe, "--waitpid " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
                     Exit();
                 });
             }
@@ -1038,6 +1185,9 @@ class MainForm : Form
         SystemEvents.TimeChanged -= Soon;
         SystemEvents.PowerModeChanged -= Soon;
         SystemEvents.SessionSwitch -= Soon;
+        timer.Stop();
+        timer.Dispose();
+        if (preview.Image != null) preview.Image.Dispose();
         tray.Dispose();
         base.OnFormClosed(e);
     }
@@ -1140,12 +1290,19 @@ class MainForm : Form
         var now = DateTime.Now;
         int theme = Kalendar.ThemeNow(s, now);
         Rectangle all;
-        Kalendar.Screens(s, out all);
-        float scale = Math.Min(preview.Width / (float)all.Width, preview.Height / (float)all.Height) * 1.5f;
-        var old = preview.Image;
-        preview.Image = Kalendar.Compose(s, theme, now, Math.Min(1f, scale));
-        if (old != null) old.Dispose();
-        preview.Invalidate();
+        var screens = Kalendar.Screens(s, out all);
+        var layout = new StringBuilder();
+        foreach (var screen in screens) layout.Append(screen.ToString()).Append(';');
+        string key = now.ToString("yyyy-MM-dd") + "|" + theme + "|" + s.Look() + "|" + layout + "|" + preview.Size;
+        if (preview.Image == null || previewKey != key)
+        {
+            float scale = Math.Min(preview.Width / (float)all.Width, preview.Height / (float)all.Height) * 1.5f;
+            var old = preview.Image;
+            preview.Image = Kalendar.Compose(s, theme, now, Math.Min(1f, scale));
+            previewKey = key;
+            if (old != null) old.Dispose();
+            preview.Invalidate();
+        }
 
         bool on = s.Enabled == 1;
         string line = busy > 0 ? "Ставлю обои…" : on ? "Автообновление включено: программа в трее и запускается с Windows" : "Автообновление выключено — нажми «Поставить обои»";
@@ -1228,6 +1385,14 @@ static class Program
             using (var b = args.Length > 3 ? Kalendar.Render(s, theme, now, int.Parse(args[2]), int.Parse(args[3])) : Kalendar.Compose(s, theme, now, 1f))
                 b.Save(args[1], ImageFormat.Png);
             return 0;
+        }
+
+        if (args.Length == 2 && args[0] == "--waitpid")
+        {
+            int pid;
+            if (!int.TryParse(args[1], out pid)) return 1;
+            try { using (var previous = Process.GetProcessById(pid)) if (!previous.WaitForExit(30000)) return 1; }
+            catch (ArgumentException) { }
         }
 
         // Уже запущена — просим её показать окно.

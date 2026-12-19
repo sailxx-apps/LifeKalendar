@@ -6,7 +6,7 @@
 
 LifeKalendar este un tapet care umple încă o zi din an în fiecare miezul nopții. Funcționează offline, nu are reclame sau conturi și nu trimite date.
 
-[Descărcați APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk) · [Utilizați versiunea desktop](https://sailxx-apps.github.io/LifeKalendar/)
+[Descărcați APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar.apk) · [Windows](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar-Setup.exe) · [macOS](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py) · [Linux](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py) · [Utilizați versiunea desktop](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## Caracteristici
 

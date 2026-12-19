@@ -114,6 +114,10 @@ await k.build(outDir, () => ({
 await k.build(outDir, () => ({
   'download-ru.svg': button('Скачать APK'),
   'desktop-ru.svg': desktop('Для компьютера'),
+  'download-android.svg': button('Android'),
+  'download-windows.svg': desktop('Windows'),
+  'download-macos.svg': desktop('macOS'),
+  'download-linux.svg': desktop('Linux'),
   'release.svg': capsule('Release notes', releaseIcon),
   'release-ru.svg': capsule('О релизе', releaseIcon),
   'android-lint.svg': capsule('Android Lint', 'm4 12 5 5L20 6', true),

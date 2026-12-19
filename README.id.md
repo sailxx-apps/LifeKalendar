@@ -6,7 +6,7 @@
 
 LifeKalendar adalah wallpaper yang mengisi satu hari lagi dalam setahun setiap tengah malam. Ini berfungsi offline, tidak memiliki iklan atau akun, dan tidak mengirimkan data.
 
-[Unduh APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk) · [Gunakan versi desktop](https://sailxx-apps.github.io/LifeKalendar/)
+[Unduh APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar.apk) · [Windows](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar-Setup.exe) · [macOS](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py) · [Linux](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py) · [Gunakan versi desktop](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## Fitur
 

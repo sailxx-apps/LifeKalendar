@@ -6,13 +6,15 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Установщик Календаря-обоев")]
 [assembly: AssemblyProduct("LifeKalendar")]
-[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyInformationalVersion("1.5")]
 
 static class Setup
 {
@@ -42,7 +44,21 @@ static class Setup
     {
         foreach (var p in Process.GetProcessesByName(Name))
         {
-            try { p.Kill(); p.WaitForExit(5000); } catch { }
+            using (p)
+            {
+                try
+                {
+                    string path = p.MainModule.FileName;
+                    string legacy = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Name, "LifeKalendar.exe");
+                    if (path.Equals(Exe, StringComparison.OrdinalIgnoreCase) || path.Equals(legacy, StringComparison.OrdinalIgnoreCase))
+                    {
+                        p.Kill();
+                        if (!p.WaitForExit(5000)) throw new IOException("LifeKalendar is still running");
+                    }
+                }
+                catch (InvalidOperationException) { }
+                catch (System.ComponentModel.Win32Exception) { }
+            }
         }
     }
 
@@ -63,16 +79,25 @@ static class Setup
     {
         StopApp();
         Directory.CreateDirectory(Dir);
-        using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.exe"))
-        using (var f = new FileStream(Exe, FileMode.Create, FileAccess.Write))
-            res.CopyTo(f);
+        string candidate = Exe + "." + Guid.NewGuid().ToString("N") + ".new";
+        try
+        {
+            using (var res = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.exe"))
+            using (var f = new FileStream(candidate, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                res.CopyTo(f);
+            if (AssemblyName.GetAssemblyName(candidate).Version != Assembly.GetExecutingAssembly().GetName().Version)
+                throw new IOException("Invalid embedded application version");
+            if (File.Exists(Exe)) File.Replace(candidate, Exe, null);
+            else File.Move(candidate, Exe);
+        }
+        finally { if (File.Exists(candidate)) File.Delete(candidate); }
         File.Copy(Application.ExecutablePath, Uninstaller, true);
         try { File.Delete(Exe + ".old"); } catch { }
 
         Link(StartLink, Exe);
         Link(DeskLink, Exe);
 
-        string ver = AssemblyName.GetAssemblyName(Exe).Version.ToString(2);
+        string ver = ((AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(Assembly.GetExecutingAssembly(), typeof(AssemblyInformationalVersionAttribute))).InformationalVersion;
         using (var k = Registry.CurrentUser.CreateSubKey(UninstallKey))
         {
             k.SetValue("DisplayName", "Календарь-обои (LifeKalendar)");
@@ -81,7 +106,7 @@ static class Setup
             k.SetValue("InstallLocation", Dir);
             k.SetValue("DisplayIcon", Exe);
             k.SetValue("UninstallString", "\"" + Uninstaller + "\"");
-            k.SetValue("URLInfoAbout", "https://github.com/sailxx/LifeKalendar");
+            k.SetValue("URLInfoAbout", "https://github.com/sailxx-apps/LifeKalendar");
             k.SetValue("NoModify", 1, RegistryValueKind.DWord);
             k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         }
@@ -108,9 +133,14 @@ static class Setup
         try { File.Delete(StartLink); } catch { }
         try { File.Delete(DeskLink); } catch { }
         Registry.CurrentUser.DeleteSubKey(UninstallKey, false);
-        // Папку с программой удаляем снаружи: Uninstall.exe лежит внутри неё и пока запущен.
-        // Настройки и картинки в %LOCALAPPDATA%\LifeKalendar остаются.
-        Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1 >nul & rmdir /s /q \"" + Dir + "\"")
+        // Удаляем только файлы, созданные установщиком; остальные файлы и настройки сохраняются.
+        File.Delete(Exe);
+        File.Delete(Exe + ".old");
+        string script = "$ErrorActionPreference='Stop'; Wait-Process -Id " + Process.GetCurrentProcess().Id + ";" +
+            "[IO.File]::Delete('" + Uninstaller.Replace("'", "''") + "');" +
+            "try{[IO.Directory]::Delete('" + Dir.Replace("'", "''") + "')}catch{}";
+        Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            "-NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)))
             { CreateNoWindow = true, UseShellExecute = false });
     }
 }

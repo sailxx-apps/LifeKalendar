@@ -6,7 +6,7 @@
 
 LifeKalendar est un fond d'écran qui remplit un jour de plus de l'année chaque minuit. Il fonctionne hors ligne, n'a ni publicité ni compte et n'envoie aucune donnée.
 
-[Télécharger APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk) · [Utiliser la version de bureau](https://sailxx-apps.github.io/LifeKalendar/)
+[Télécharger APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar.apk) · [Windows](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar-Setup.exe) · [macOS](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py) · [Linux](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py) · [Utiliser la version de bureau](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## Caractéristiques
 

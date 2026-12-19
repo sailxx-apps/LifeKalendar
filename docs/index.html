@@ -101,11 +101,12 @@
   <section>
     <h2>Windows: программа</h2>
     <p class="lead">Всё как на телефоне: темы, смена вместе с Windows или по времени, размер, место, рабочий стол и экран блокировки, все мониторы сразу. Установщик кладёт программу в «Пуск» и на рабочий стол, удаляется через «Приложения» в Параметрах. Нажми «Поставить обои» — программа уйдёт в трей и будет запускаться вместе с Windows. Обои обновляются, пока она в трее; закрыть совсем — «Выход» в меню значка. Без прав администратора.</p>
-    <a class="btn dl" href="https://github.com/sailxx/LifeKalendar/releases/latest/download/LifeKalendar-Setup.exe">Скачать установщик</a>
-    <p class="note">Windows 10 и 11. Если SmartScreen предупредит — «Подробнее» → «Выполнить в любом случае».</p>
+    <a class="btn dl" href="https://github.com/sailxx-apps/LifeKalendar/releases/latest/download/LifeKalendar-Setup.exe">Скачать установщик</a>
+    <p class="note">Windows 10 и 11. Проверяйте источник и контрольную сумму файла в GitHub Releases перед установкой.</p>
     <details>
       <summary>Без программы — скрипт PowerShell</summary>
       <p class="note">Только рабочий стол. Вставь команду в PowerShell:</p>
+      <a href="https://github.com/sailxx-apps/LifeKalendar/releases/latest/download/kalendar.ps1">Скачать скрипт PowerShell</a>
       <pre id="cmd"></pre>
       <button class="copy" data-copy="cmd">Скопировать</button>
       <p class="note">Выключить:</p>
@@ -117,12 +118,13 @@
   <section>
     <h2>macOS и Linux: скрипт</h2>
     <p class="lead">Рисует обои под разрешение главного монитора и обновляет их сам: при входе и каждые 10 минут проверяет дату и тему системы. macOS (launchd), GNOME, KDE, XFCE, Cinnamon, MATE, Sway. Нужен Python 3; Pillow скрипт поставит себе сам. Вставь команду в терминал:</p>
+    <a class="btn dl" href="https://github.com/sailxx-apps/LifeKalendar/releases/latest/download/kalendar.py">Скачать скрипт для macOS и Linux</a>
     <pre id="cmdx"></pre>
     <button class="copy" data-copy="cmdx">Скопировать</button>
     <p class="note">Выключить:</p>
     <pre id="offx"></pre>
     <button class="copy" data-copy="offx">Скопировать</button>
-    <p class="note">Или скачай PNG и поставь его обоями вручную. Для телефона — <a href="https://github.com/sailxx/LifeKalendar">приложение для Android</a>.</p>
+    <p class="note">Или скачай PNG и поставь его обоями вручную. Для телефона — <a href="https://github.com/sailxx-apps/LifeKalendar/releases/latest/download/LifeKalendar.apk">приложение для Android</a>.</p>
   </section>
 </main>
 <script>
@@ -145,10 +147,19 @@ const PRESETS = [
 ];
 
 const st = { theme: 0, size: 1, place: 0, lang: 0, w: 0, h: 0 };
-try { Object.assign(st, JSON.parse(localStorage.getItem('kalendar') || '{}')); } catch {}
+const limits = { theme: 3, size: 2, place: 2, lang: 1 };
+const validDimensions = (w, h) => Number.isInteger(w) && Number.isInteger(h) &&
+  w >= 320 && h >= 320 && w <= 16384 && h <= 16384 && w * h <= 40000000;
+try {
+  const saved = JSON.parse(localStorage.getItem('kalendar') || '{}');
+  for (const [key, max] of Object.entries(limits)) {
+    if (Number.isInteger(saved[key]) && saved[key] >= 0 && saved[key] <= max) st[key] = saved[key];
+  }
+  if (validDimensions(saved.w, saved.h)) [st.w, st.h] = [saved.w, saved.h];
+} catch {}
 const dpr = window.devicePixelRatio || 1;
-const auto = screen.width > 0 && screen.height > 0
-  ? [Math.round(screen.width * dpr), Math.round(screen.height * dpr)] : [1920, 1080];
+const detected = [Math.round(screen.width * dpr), Math.round(screen.height * dpr)];
+const auto = validDimensions(...detected) ? detected : [1920, 1080];
 if (!(st.w > 0 && st.h > 0)) [st.w, st.h] = auto;
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -165,7 +176,7 @@ function render(c, w, h, date = new Date()) {
   const portrait = h > w;
   const cols = portrait ? 3 : w / h >= 2.1 ? 6 : 4, rows = 12 / cols;
   const uw = cols * 7 + (cols - 1) * 1.7, uh = rows * 6.5 + (rows - 1) * 1.1 + 2.6;
-  const p = portrait ? w * [0.58, 0.68, 0.8][st.size] / uw
+  const p = portrait ? Math.min(w * [0.58, 0.68, 0.8][st.size] / uw, h * 0.9 / uh)
     : Math.min(w * 0.9 / uw, h * [0.42, 0.55, 0.7][st.size] / uh);
   const gw = uw * p, gh = uh * p, r = p * 0.3;
   const left = [(w - gw) / 2, w - gw - w * 0.07, w * 0.07][st.place];
@@ -219,12 +230,11 @@ function draw() {
   render(view, Math.round(st.w * k), Math.round(st.h * k));
   $('res').textContent = `${st.w} × ${st.h}`;
   const args = `-Theme ${st.theme} -Size ${st.size} -Place ${st.place} -Lang ${st.lang}`;
-  $('cmd').textContent = `$d="$env:LOCALAPPDATA\\LifeKalendar"; ni $d -ItemType Directory -Force >$null; ` +
-    `irm ${location.origin}${location.pathname.replace(/[^/]*$/, '')}kalendar.ps1 -OutFile "$d\\kalendar.ps1"; ` +
-    `powershell -NoProfile -ExecutionPolicy Bypass -File "$d\\kalendar.ps1" -Install ${args}`;
-  const base = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`;
-  $('cmdx').textContent = `curl -fsSL ${base}kalendar.py -o /tmp/kalendar.py && python3 /tmp/kalendar.py --install ` +
-    `--theme ${st.theme} --size ${st.size} --place ${st.place} --lang ${st.lang}`;
+  const base = 'https://github.com/sailxx-apps/LifeKalendar/releases/latest/download/';
+  $('cmd').textContent = `$f = Join-Path $env:TEMP ("lifekalendar-" + [guid]::NewGuid() + ".ps1"); ` +
+    `try { irm '${base}kalendar.ps1' -OutFile $f; powershell -NoProfile -ExecutionPolicy Bypass -File $f -Install ${args} } finally { Remove-Item -LiteralPath $f -ErrorAction SilentlyContinue }`;
+  $('cmdx').textContent = `f=$(mktemp) && (trap 'rm -f "$f"' EXIT; curl -fsSL '${base}kalendar.py' -o "$f" && python3 "$f" --install ` +
+    `--theme ${st.theme} --size ${st.size} --place ${st.place} --lang ${st.lang})`;
   $('offx').textContent = 'python3 "$([ "$(uname)" = Darwin ] && echo "$HOME/Library/Application Support/LifeKalendar" || echo "${XDG_DATA_HOME:-$HOME/.local/share}/lifekalendar")/kalendar.py" --uninstall';
   $('off').textContent = `powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\\LifeKalendar\\kalendar.ps1" -Uninstall`;
 }
@@ -237,12 +247,12 @@ preset.addEventListener('change', () => {
 });
 for (const inp of [wIn, hIn]) inp.addEventListener('change', () => {
   const w = parseInt(wIn.value, 10), h = parseInt(hIn.value, 10);
-  if (w >= 320 && h >= 320 && w <= 16384 && h <= 16384) { st.w = w; st.h = h; }
+  if (validDimensions(w, h)) { st.w = w; st.h = h; }
   draw();
 });
 dark.addEventListener('change', draw);
 document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', async () => {
-  await navigator.clipboard.writeText($(b.dataset.copy).textContent);
+  try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); } catch { b.textContent = "Скопируйте команду вручную"; return; }
   b.textContent = 'Скопировано';
   setTimeout(() => (b.textContent = 'Скопировать'), 1500);
 }));
@@ -250,6 +260,7 @@ $('save').addEventListener('click', () => {
   const c = document.createElement('canvas');
   render(c, st.w, st.h);
   c.toBlob((blob) => {
+    if (!blob) { alert("Не удалось создать PNG. Попробуйте уменьшить разрешение."); return; }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `life-kalendar-${st.w}x${st.h}.png`;

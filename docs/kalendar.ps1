@@ -17,10 +17,12 @@ $dir = Join-Path $env:LOCALAPPDATA 'LifeKalendar'
 $conf = Join-Path $dir 'settings.json'
 $self = Join-Path $dir 'kalendar.ps1'
 $taskName = 'LifeKalendar'
+$appliedFile = Join-Path $dir 'script-applied'
+if ($Install -and $Uninstall) { throw 'Choose either Install or Uninstall.' }
 
 if ($Uninstall) {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
-    Remove-Item (Join-Path $dir 'applied') -ErrorAction SilentlyContinue
+    Remove-Item $appliedFile -ErrorAction SilentlyContinue
     Write-Host 'Автообновление выключено. Обои останутся, пока не сменишь их.'
     return
 }
@@ -28,10 +30,12 @@ if ($Uninstall) {
 if ($Install) {
     New-Item -ItemType Directory -Force $dir | Out-Null
     [ordered]@{ theme = $Theme; size = $Size; place = $Place; lang = $Lang } | ConvertTo-Json | Set-Content $conf -Encoding UTF8
-    if ($PSCommandPath -ne $self) { Copy-Item $PSCommandPath $self -Force }
-    Remove-Item (Join-Path $dir 'applied') -ErrorAction SilentlyContinue
+    if ($PSCommandPath -ne $self) { Copy-Item -LiteralPath $PSCommandPath -Destination $self -Force }
+    Remove-Item $appliedFile -ErrorAction SilentlyContinue
     # Без окна: conhost --headless. Раз в 10 минут проверяет дату, тему Windows и разрешение — обои меняются, только если что-то изменилось.
-    $act = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$self`""
+    $conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
+    $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $act = New-ScheduledTaskAction -Execute $conhost -Argument "--headless `"$powershell`" -NoProfile -ExecutionPolicy Bypass -File `"$self`""
     $logon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
     $every = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 10)
     $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
@@ -53,15 +57,22 @@ public static class KalendarNative {
 '@
 
 if (-not $Out -and (Test-Path $conf)) {
-    $c = Get-Content $conf -Raw -Encoding UTF8 | ConvertFrom-Json
-    $Theme = $c.theme; $Size = $c.size; $Place = $c.place; $Lang = $c.lang
+    try {
+        $c = Get-Content -LiteralPath $conf -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($c.theme -is [ValueType]) { $Theme = $c.theme }
+        if ($c.size -is [ValueType]) { $Size = $c.size }
+        if ($c.place -is [ValueType]) { $Place = $c.place }
+        if ($c.lang -is [ValueType]) { $Lang = $c.lang }
+    } catch { Write-Warning 'Ignoring invalid settings.' }
 }
-if ($Width -le 0 -or $Height -le 0) {
+if (($Width -eq 0) -ne ($Height -eq 0) -or $Width -lt 0 -or $Height -lt 0) { throw 'Width and height must be positive and supplied together.' }
+if ($Width -eq 0) {
     # Настоящие пиксели монитора, без масштабирования Windows.
     [KalendarNative]::SetProcessDPIAware() | Out-Null
     $Width = [KalendarNative]::GetSystemMetrics(0)
     $Height = [KalendarNative]::GetSystemMetrics(1)
 }
+if ($Width -lt 32 -or $Height -lt 32 -or $Width -gt 16384 -or $Height -gt 16384 -or ([long]$Width * $Height) -gt 40000000) { throw 'Unsupported image dimensions (maximum 40 megapixels).' }
 if ($Theme -eq 3) {
     $light = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction SilentlyContinue).AppsUseLightTheme
     $Theme = if ($light -eq 0) { 0 } else { 2 }
@@ -71,8 +82,10 @@ $Size = [Math]::Max(0, [Math]::Min(2, $Size))
 
 $date = Get-Date
 $key = '{0:yyyy-MM-dd}|{1}|{2}x{3}|{4}{5}{6}' -f $date, $Theme, $Width, $Height, $Size, $Place, $Lang
-$appliedFile = Join-Path $dir 'applied'
-if (-not $Out -and (Test-Path $appliedFile) -and (Get-Content $appliedFile -Raw).Trim() -eq $key) { return }
+if (-not $Out -and (Test-Path -LiteralPath $appliedFile)) {
+    $saved = @(Get-Content -LiteralPath $appliedFile)
+    if ($saved.Count -eq 2 -and $saved[0] -eq $key -and (Test-Path -LiteralPath $saved[1] -PathType Leaf)) { return }
+}
 
 function Col([string]$h) {
     $v = [Convert]::ToUInt32($h, 16)
@@ -93,7 +106,7 @@ $cols = if ($h -gt $w) { 3 } elseif ($w / $h -ge 2.1) { 6 } else { 4 }
 $rows = 12 / $cols
 $unitsW = $cols * 7 + ($cols - 1) * 1.7
 $unitsH = $rows * 6.5 + ($rows - 1) * 1.1 + 2.6
-$p = if ($h -gt $w) { $w * (0.58, 0.68, 0.80)[$Size] / $unitsW }
+$p = if ($h -gt $w) { [Math]::Min($w * (0.58, 0.68, 0.80)[$Size] / $unitsW, $h * 0.9 / $unitsH) }
      else { [Math]::Min($w * 0.9 / $unitsW, $h * (0.42, 0.55, 0.70)[$Size] / $unitsH) }
 $gw = $unitsW * $p; $gh = $unitsH * $p
 $left = switch ($Place) { 1 { $w - $gw - $w * 0.07 } 2 { $w * 0.07 } default { ($w - $gw) / 2 } }
@@ -152,6 +165,8 @@ $tx = $left + ($gw - $wa - $wb) / 2
 Text $a $fs $pal[2] $tx $ty | Out-Null
 Text $b $fs $pal[4] ($tx + $wa) $ty | Out-Null
 $g.Dispose()
+$brushes | ForEach-Object { $_.Dispose() }
+$family.Dispose(); $fmt.Dispose()
 
 if ($Out) {
     $bmp.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
@@ -161,12 +176,16 @@ if ($Out) {
 
 # Новое имя файла каждый день: Windows кэширует обои по пути.
 New-Item -ItemType Directory -Force $dir | Out-Null
-Get-ChildItem $dir -Filter 'wallpaper-*.png' | Remove-Item -ErrorAction SilentlyContinue
-$file = Join-Path $dir ('wallpaper-{0:yyyyMMdd-HHmmss}.png' -f $date)
+# Separate script files from the native Windows app's generated wallpapers.
+$file = Join-Path $dir ("script-wallpaper-$([guid]::NewGuid().ToString('N')).png")
 $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
 $bmp.Dispose()
 $desk = 'HKCU:\Control Panel\Desktop'
 Set-ItemProperty $desk WallpaperStyle '10'   # «Заполнение»: на втором мониторе другого размера края — просто фон
 Set-ItemProperty $desk TileWallpaper '0'
-[KalendarNative]::SystemParametersInfo(20, 0, $file, 3) | Out-Null
-Set-Content $appliedFile $key
+if (-not [KalendarNative]::SystemParametersInfo(20, 0, $file, 3)) {
+    Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue
+    throw 'Windows rejected the wallpaper. It will be retried on the next run.'
+}
+Set-Content -LiteralPath $appliedFile -Value @($key, $file)
+Get-ChildItem -LiteralPath $dir -Filter 'script-wallpaper-*.png' -File | Where-Object FullName -ne $file | Remove-Item -ErrorAction SilentlyContinue

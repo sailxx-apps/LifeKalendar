@@ -77,10 +77,12 @@ class MainActivity : Activity() {
     private lateinit var progress: ProgressDots
     private lateinit var apply: Button
     private lateinit var settingsButton: Button
+    private var displayedDate = LocalDate.now()
     private var ui = darkColors
     private val themeCheck = object : Runnable {
         override fun run() {
             if (refreshInterface()) renderCalendar()
+            refreshCalendarDate()
             root.postDelayed(this, 30_000)
         }
     }
@@ -121,6 +123,7 @@ class MainActivity : Activity() {
         if (s.height != wallpaperHeight) s.height = wallpaperHeight
 
         val date = LocalDate.now()
+        displayedDate = date
         val daysLeft = date.lengthOfYear() - date.dayOfYear
         val fraction = date.dayOfYear.toFloat() / date.lengthOfYear()
         root = FrameLayout(this).apply {
@@ -240,6 +243,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (refreshInterface()) renderCalendar()
+        refreshCalendarDate()
         root.postDelayed(themeCheck, 30_000)
         if (s.enabled == 1) root.postDelayed(resumeWallpaper, 160)
     }
@@ -256,6 +260,22 @@ class MainActivity : Activity() {
     }
 
     private fun renderCalendar() = calendar.invalidate()
+
+    private fun refreshCalendarDate() {
+        val date = LocalDate.now()
+        if (date == displayedDate) return
+        displayedDate = date
+        val remaining = date.lengthOfYear() - date.dayOfYear
+        val fraction = date.dayOfYear.toFloat() / date.lengthOfYear()
+        val percent = (fraction * 100).toInt()
+        daysNumber.text = remaining.toString()
+        daysCaption.text = resources.getQuantityString(R.plurals.days_left, remaining)
+        percentage.text = getString(R.string.percent, percent)
+        percentage.contentDescription = getString(R.string.year_progress, percent)
+        calendar.contentDescription = getString(R.string.calendar_description, date.year, date.dayOfYear)
+        progress.updateFraction(fraction)
+        renderCalendar()
+    }
 
     private fun interfaceColors(): InterfaceColors {
         if (s.christmas == 1) return christmasColors.getValue(s.christmasPalette)
@@ -323,10 +343,17 @@ class MainActivity : Activity() {
         return true
     }
 
-    private inner class ProgressDots(private val fraction: Float) : View(this@MainActivity) {
+    private inner class ProgressDots(private var fraction: Float) : View(this@MainActivity) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var shown = fraction
         private var revealAnimator: ValueAnimator? = null
+
+        fun updateFraction(value: Float) {
+            revealAnimator?.cancel()
+            fraction = value
+            shown = value
+            invalidate()
+        }
 
         fun reveal() {
             shown = 0f

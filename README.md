@@ -7,14 +7,20 @@
 LifeKalendar is a wallpaper that fills in one more day of the year every midnight. It works offline, has no ads or accounts, and sends no data.
 
 <p align="center">
-  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk"><img src="assets/download.svg" height="56" alt="Download the Android APK"></a>
-  <a href="https://sailxx-apps.github.io/LifeKalendar/"><img src="assets/desktop.svg" height="56" alt="Use the desktop version"></a>
-  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.5"><img src="assets/release.svg" height="56" alt="Read the Android 1.5 release notes"></a>
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar.apk"><img src="assets/download-android.svg" height="48" alt="Android"></a>
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar-Setup.exe"><img src="assets/download-windows.svg" height="48" alt="Windows"></a>
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py"><img src="assets/download-macos.svg" height="48" alt="macOS"></a>
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py"><img src="assets/download-linux.svg" height="48" alt="Linux"></a>
+</p>
+
+<p align="center">
+  <a href="https://sailxx-apps.github.io/LifeKalendar/"><img src="assets/desktop.svg" height="48" alt="Desktop installation guide"></a>
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/tag/lifekalendar-v1.5"><img src="assets/release.svg" height="48" alt="Read the LifeKalendar 1.5 release notes"></a>
 </p>
 
 <p align="center">
   <a href="#release-checks"><img src="assets/android-lint.svg" height="30" alt="Android Lint passed"></a>
-  <a href="#release-checks"><img src="assets/malware-scan.svg" height="30" alt="ClamAV found zero threats in the APK"></a>
+  <a href="#release-checks"><img src="assets/malware-scan.svg" height="30" alt="ClamAV found zero threats in release files"></a>
 </p>
 
 ## Features
@@ -28,14 +34,16 @@ LifeKalendar is a wallpaper that fills in one more day of the year every midnigh
   <img src="assets/themes.svg" width="880" alt="Wallpaper previews in the black, red, and light themes">
 </p>
 
-## Set the wallpaper
+## Android setup
 
 1. Download the APK and open it on your phone to install LifeKalendar.
 2. Choose a theme, grid size, and position on the screen.
 3. Tap **Set wallpaper**. LifeKalendar updates it automatically.
 
+For Windows, run the installer. Users upgrading from Windows 1.7 should install this release manually once. On macOS and Linux, follow the [desktop setup guide](https://sailxx-apps.github.io/LifeKalendar/) for automatic updates with Python 3.
+
 ## Release checks
 
 - **Android Lint** passed for release 1.5 (`lintRelease`).
-- **ClamAV 1.5.5** reported zero detections in the release APK on December 20, 2026, using daily signature database 28212. [ClamAV signature documentation](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
-- **APK SHA-256** `f2d32675ed22da7c6e1239aa26cc38a36fc94b059570959e754b5f67041fd540` ([release asset](https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.5)).
+- **ClamAV 1.5.5** reported zero detections in the Android APK, Windows executables and desktop scripts on December 20, 2026, using daily signature database 28212. [ClamAV signature documentation](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
+- **APK SHA-256** `1d0b3e6cdece470aae7deaf06f688ed0f8e085f1d7993dfb29d298b0cea140c8` ([all release checksums](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/SHA256SUMS.txt)).

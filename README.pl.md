@@ -6,7 +6,7 @@
 
 LifeKalendar to tapeta, która co północ wypełnia jeszcze jeden dzień w roku. Działa w trybie offline, nie ma reklam ani kont i nie wysyła danych.
 
-[Pobierz APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk) · [Użyj wersji komputerowej](https://sailxx-apps.github.io/LifeKalendar/)
+[Pobierz APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar.apk) · [Windows](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar-Setup.exe) · [macOS](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py) · [Linux](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py) · [Użyj wersji komputerowej](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## Cechy
 

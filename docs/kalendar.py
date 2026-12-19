@@ -9,6 +9,10 @@ import datetime
 import json
 import os
 import platform
+import plistlib
+import shlex
+import tempfile
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -21,6 +25,7 @@ DIR = os.path.join(HOME, "Library", "Application Support", "LifeKalendar") if MA
 CONF = os.path.join(DIR, "settings.json")
 SELF = os.path.join(DIR, "kalendar.py")
 APPLIED = os.path.join(DIR, "applied")
+PENDING = os.path.join(DIR, "pending")
 PLIST = os.path.join(HOME, "Library", "LaunchAgents", "com.sailxx.lifekalendar.plist")
 UNIT_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config")), "systemd", "user")
 CRON_TAG = "# lifekalendar"
@@ -66,7 +71,7 @@ def screen_size():
         lines = [l for l in out.splitlines() if " connected" in l]
         lines.sort(key=lambda l: " primary " not in l)
         for l in lines:
-            m = re.search(r"(\d+)x(\d+)\+\d+\+\d+", l)
+            m = re.search(r"(\d+)x(\d+)[+-]\d+[+-]\d+", l)
             if m:
                 return int(m.group(1)), int(m.group(2))
         code, out = run("wlr-randr")
@@ -129,7 +134,7 @@ def render(w, h, theme, size, place, lang, date=None):
     uw = cols * 7 + (cols - 1) * 1.7
     uh = rows * 6.5 + (rows - 1) * 1.1 + 2.6
     if portrait:
-        p = w * (0.58, 0.68, 0.80)[size] / uw
+        p = min(w * (0.58, 0.68, 0.80)[size] / uw, h * 0.9 / uh)
     else:
         p = min(w * 0.9 / uw, h * (0.42, 0.55, 0.70)[size] / uh)
     gw, gh = uw * p, uh * p
@@ -144,6 +149,7 @@ def render(w, h, theme, size, place, lang, date=None):
     bx, by = max(0, int(left) - pad), max(0, int(top) - pad)
     bw = min(w, int(left + gw) + pad) - bx
     bh = min(h, int(top + gh) + pad) - by
+    ss = min(ss, max(1, int((32_000_000 / (bw * bh)) ** 0.5)))
     layer = Image.new("RGB", (bw * ss, bh * ss), bg)
     d = ImageDraw.Draw(layer)
     ox, oy = left - bx, top - by
@@ -189,79 +195,126 @@ def render(w, h, theme, size, place, lang, date=None):
 
 def set_wallpaper(path):
     if MAC:
-        script = 'tell application "System Events" to tell every desktop to set picture to POSIX file "%s"' % path
-        if run("osascript", "-e", script)[0] != 0:
-            print("Не удалось сменить обои: разреши доступ к System Events в «Системные настройки → Конфиденциальность → Автоматизация».",
-                  file=sys.stderr)
-        return
-    uri = "file://" + path
-    # Из cron адрес сессионной шины не задан, без него gsettings молчит.
+        script = ('on run argv\n'
+                  'tell application "System Events" to tell every desktop '
+                  'to set picture to POSIX file (item 1 of argv)\nend run')
+        if run("osascript", "-e", script, path)[0] == 0:
+            return True
+        print("Не удалось сменить обои: проверь разрешение Automation для System Events.", file=sys.stderr)
+        return False
+    uri = Path(path).resolve().as_uri()
     os.environ.setdefault("DBUS_SESSION_BUS_ADDRESS", "unix:path=/run/user/%d/bus" % os.getuid())
     desk = (os.environ.get("XDG_CURRENT_DESKTOP", "") + os.environ.get("DESKTOP_SESSION", "")).lower()
     if "kde" in desk or "plasma" in desk:
-        run("plasma-apply-wallpaperimage", path)
-    elif "xfce" in desk:
+        return run("plasma-apply-wallpaperimage", path)[0] == 0
+    if "xfce" in desk:
         code, out = run("xfconf-query", "-c", "xfce4-desktop", "-l")
-        for prop in [l for l in out.splitlines() if l.endswith("/last-image")]:
-            run("xfconf-query", "-c", "xfce4-desktop", "-p", prop, "-s", path)
+        props = [line for line in out.splitlines() if line.endswith("/last-image")]
+        if code or not props:
+            return False
+        success = True
+        for prop in props:
+            success = run("xfconf-query", "-c", "xfce4-desktop", "-p", prop, "-s", path)[0] == 0 and success
             run("xfconf-query", "-c", "xfce4-desktop", "-p", prop.replace("last-image", "image-style"), "-s", "5")
-    elif "mate" in desk:
-        run("gsettings", "set", "org.mate.background", "picture-filename", path)
-    elif "cinnamon" in desk:
-        run("gsettings", "set", "org.cinnamon.desktop.background", "picture-uri", uri)
+        return success
+    if "mate" in desk:
+        return run("gsettings", "set", "org.mate.background", "picture-filename", path)[0] == 0
+    if "cinnamon" in desk:
+        code, _ = run("gsettings", "set", "org.cinnamon.desktop.background", "picture-uri", uri)
         run("gsettings", "set", "org.cinnamon.desktop.background", "picture-options", "zoom")
-    elif "sway" in desk or "wlroots" in desk:
-        run("swaymsg", "output", "*", "bg", path, "fill")
-    elif shutil.which("gsettings") and ("gnome" in desk or "unity" in desk or "budgie" in desk or "pop" in desk or "ubuntu" in desk):
-        for key in ("picture-uri", "picture-uri-dark"):
-            run("gsettings", "set", "org.gnome.desktop.background", key, uri)
+        return code == 0
+    if "sway" in desk or "wlroots" in desk:
+        # swaymsg interprets its argument as a command, including quotes and separators.
+        escaped = path.replace("\\", "\\\\").replace('"', '\\"')
+        return run("swaymsg", f'output * bg "{escaped}" fill')[0] == 0
+    if shutil.which("gsettings") and ("gnome" in desk or "unity" in desk or "budgie" in desk or "pop" in desk or "ubuntu" in desk):
+        code, _ = run("gsettings", "set", "org.gnome.desktop.background", "picture-uri", uri)
+        run("gsettings", "set", "org.gnome.desktop.background", "picture-uri-dark", uri)
         run("gsettings", "set", "org.gnome.desktop.background", "picture-options", "zoom")
-    elif shutil.which("feh"):
-        run("feh", "--bg-fill", path)
-    else:
-        run("gsettings", "set", "org.gnome.desktop.background", "picture-uri", uri)
+        return code == 0
+    if shutil.which("feh"):
+        return run("feh", "--bg-fill", path)[0] == 0
+    return run("gsettings", "set", "org.gnome.desktop.background", "picture-uri", uri)[0] == 0
 
 
 def load_conf():
     try:
         with open(CONF, encoding="utf-8") as f:
-            return json.load(f)
+            value = json.load(f)
+            return value if isinstance(value, dict) else {}
     except (OSError, ValueError):
         return {}
 
 
+def option(conf, name, default, maximum):
+    value = conf.get(name, default)
+    return value if type(value) is int and 0 <= value <= maximum else default
+
+
 def apply(args):
     conf = {} if args.out else load_conf()
-    theme = conf.get("theme", args.theme)
-    size, place, lang = conf.get("size", args.size), conf.get("place", args.place), conf.get("lang", args.lang)
+    theme = option(conf, "theme", args.theme, 3)
+    size = option(conf, "size", args.size, 2)
+    place = option(conf, "place", args.place, 2)
+    lang = option(conf, "lang", args.lang, 1)
     w, h = (args.width, args.height) if args.width > 0 and args.height > 0 else screen_size()
+    if not (32 <= w <= 16384 and 32 <= h <= 16384 and w * h <= 40_000_000):
+        sys.exit("Unsupported image dimensions (maximum 40 megapixels).")
     if theme == 3:
         theme = 2 if system_is_light() else 0
     date = datetime.date.today()
     key = f"{date}|{theme}|{w}x{h}|{size}{place}{lang}"
-    if not args.out:
-        try:
-            if open(APPLIED).read().strip() == key:
-                return
-        except OSError:
-            pass
-    img = render(w, h, theme, size, place, lang, date)
     if args.out:
-        img.save(args.out)
+        with render(w, h, theme, size, place, lang, date) as img:
+            img.save(args.out)
         return
     os.makedirs(DIR, exist_ok=True)
-    for f in os.listdir(DIR):
-        if f.startswith("wallpaper-") and f.endswith(".png"):
-            os.remove(os.path.join(DIR, f))
-    # Новое имя файла каждый раз: рабочие столы кэшируют обои по пути.
-    path = os.path.join(DIR, "wallpaper-%s.png" % datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
-    img.save(path)
-    set_wallpaper(path)
-    with open(APPLIED, "w") as f:
-        f.write(key)
+    import fcntl
+    with open(os.path.join(DIR, "apply.lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            with open(APPLIED, encoding="utf-8") as f:
+                saved_key, saved_path = f.read().splitlines()
+            if saved_key == key and os.path.isfile(saved_path):
+                return
+        except (OSError, ValueError):
+            pass
+        # Reuse an image after a failed wallpaper update instead of rendering
+        # and storing another large PNG on every scheduler invocation.
+        path = None
+        try:
+            with open(PENDING, encoding="utf-8") as f:
+                pending_key, pending_path = f.read().splitlines()
+            if pending_key == key and os.path.isfile(pending_path):
+                path = pending_path
+        except (OSError, ValueError):
+            pass
+        if path is None:
+            fd, path = tempfile.mkstemp(prefix="wallpaper-", suffix=".png", dir=DIR)
+            os.close(fd)
+            try:
+                with render(w, h, theme, size, place, lang, date) as img:
+                    img.save(path)
+                with open(PENDING, "w", encoding="utf-8") as f:
+                    f.write(f"{key}\n{path}\n")
+            except Exception:
+                os.remove(path)
+                raise
+        if not set_wallpaper(path):
+            # Some desktops can update one monitor and fail on another.
+            raise RuntimeError("Could not apply wallpaper; will retry on the next run.")
+        with open(APPLIED, "w", encoding="utf-8") as f:
+            f.write(f"{key}\n{path}\n")
+        if os.path.exists(PENDING):
+            os.remove(PENDING)
+        for name in os.listdir(DIR):
+            old = os.path.join(DIR, name)
+            if old != path and name.startswith("wallpaper-") and name.endswith(".png") and os.path.isfile(old):
+                try:
+                    os.remove(old)
+                except OSError:
+                    pass
 
-
-# ---------- Автообновление ----------
 
 def have_pillow():
     try:
@@ -282,10 +335,30 @@ def ensure_pillow(argv):
         py = os.path.join(venv, "bin", "python")
         if subprocess.call([py, "-m", "pip", "install", "-q", "pillow"]) == 0:
             os.execv(py, [py] + argv)
-    for extra in ([], ["--break-system-packages"]):
-        if subprocess.call([sys.executable, "-m", "pip", "install", "-q", "--user", "pillow"] + extra) == 0:
-            os.execv(sys.executable, [sys.executable] + argv)
-    sys.exit("Не получилось поставить Pillow. Поставь вручную: python3 -m pip install --user pillow")
+    sys.exit("Could not install Pillow in an isolated environment. Install your OS python3-venv/python3-pil packages and retry.")
+
+
+def systemd_arg(value):
+    if "\n" in value or "\r" in value:
+        raise ValueError("Invalid newline in scheduler argument")
+    # systemd expands percent specifiers and shell-style dollar variables.
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$") + '"'
+
+
+def cron_command(args):
+    if any("\n" in arg or "\r" in arg for arg in args):
+        raise ValueError("Invalid newline in scheduler argument")
+    return shlex.join(args).replace("%", "\\%")
+
+
+def read_crontab():
+    env = dict(os.environ, LC_ALL="C")
+    result = subprocess.run(["crontab", "-l"], capture_output=True, text=True, timeout=30, env=env)
+    if result.returncode == 0:
+        return result.stdout.splitlines()
+    if "no crontab for" in result.stderr.lower():
+        return []
+    raise RuntimeError("Could not read the user's crontab; leaving it unchanged.")
 
 
 def install(args, argv):
@@ -300,31 +373,27 @@ def install(args, argv):
     cmd = [sys.executable, SELF]
     if MAC:
         os.makedirs(os.path.dirname(PLIST), exist_ok=True)
-        items = "".join("<string>%s</string>" % c for c in cmd)
-        # При входе и каждые 10 минут: обои меняются, только если сменилась дата, тема или разрешение.
-        with open(PLIST, "w") as f:
-            f.write('<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>'
-                    '<key>Label</key><string>com.sailxx.lifekalendar</string>'
-                    '<key>ProgramArguments</key><array>%s</array>'
-                    '<key>RunAtLoad</key><true/><key>StartInterval</key><integer>600</integer>'
-                    '</dict></plist>\n' % items)
+        with open(PLIST, "wb") as f:
+            plistlib.dump({"Label": "com.sailxx.lifekalendar", "ProgramArguments": cmd,
+                           "RunAtLoad": True, "StartInterval": 600}, f)
         run("launchctl", "unload", PLIST)
-        run("launchctl", "load", PLIST)
+        if run("launchctl", "load", PLIST)[0]:
+            sys.exit("Could not register the launch agent.")
     elif shutil.which("systemctl") and run("systemctl", "--user", "show-environment")[0] == 0:
         os.makedirs(UNIT_DIR, exist_ok=True)
         with open(os.path.join(UNIT_DIR, "lifekalendar.service"), "w") as f:
             f.write("[Unit]\nDescription=LifeKalendar wallpaper\n\n[Service]\nType=oneshot\n"
-                    "ExecStart=%s\n" % " ".join('"%s"' % c for c in cmd))
+                    "ExecStart=%s\n" % " ".join(systemd_arg(c) for c in cmd))
         with open(os.path.join(UNIT_DIR, "lifekalendar.timer"), "w") as f:
             f.write("[Unit]\nDescription=LifeKalendar wallpaper\n\n[Timer]\nOnStartupSec=30s\n"
                     "OnUnitActiveSec=10min\n\n[Install]\nWantedBy=timers.target\n")
-        run("systemctl", "--user", "daemon-reload")
-        run("systemctl", "--user", "enable", "--now", "lifekalendar.timer")
+        if run("systemctl", "--user", "daemon-reload")[0] or run("systemctl", "--user", "enable", "--now", "lifekalendar.timer")[0]:
+            sys.exit("Could not register the systemd user timer.")
     else:
-        code, cur = run("crontab", "-l")
-        keep = [l for l in cur.splitlines() if CRON_TAG not in l] if code == 0 else []
-        keep.append("*/10 * * * * %s %s" % (" ".join(cmd), CRON_TAG))
-        subprocess.run(["crontab", "-"], input="\n".join(keep) + "\n", text=True)
+        keep = [line for line in read_crontab() if not line.rstrip().endswith(CRON_TAG)]
+        env = [f"{name}={os.environ[name]}" for name in ("XDG_CURRENT_DESKTOP", "DESKTOP_SESSION", "DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "SWAYSOCK") if name in os.environ]
+        keep.append("*/10 * * * * %s %s" % (cron_command(["env", *env, *cmd]), CRON_TAG))
+        subprocess.run(["crontab", "-"], input="\n".join(keep) + "\n", text=True, check=True)
     apply(args)
     print("Готово: обои стоят и будут обновляться каждый день.")
 
@@ -340,28 +409,33 @@ def uninstall():
             p = os.path.join(UNIT_DIR, n)
             if os.path.exists(p):
                 os.remove(p)
-        code, cur = run("crontab", "-l")
-        if code == 0 and CRON_TAG in cur:
-            keep = [l for l in cur.splitlines() if CRON_TAG not in l]
-            subprocess.run(["crontab", "-"], input="\n".join(keep) + "\n", text=True)
-    if os.path.exists(APPLIED):
-        os.remove(APPLIED)
+        if shutil.which("crontab"):
+            current = read_crontab()
+            keep = [line for line in current if not line.rstrip().endswith(CRON_TAG)]
+            if keep != current:
+                subprocess.run(["crontab", "-"], input="\n".join(keep) + "\n", text=True, check=True)
+        run("systemctl", "--user", "daemon-reload")
+    for state in (APPLIED, PENDING):
+        if os.path.exists(state):
+            os.remove(state)
     print("Автообновление выключено. Обои останутся, пока не сменишь их.")
 
 
 def main():
     ap = argparse.ArgumentParser(description="LifeKalendar: год точками на рабочем столе")
-    ap.add_argument("--install", action="store_true")
-    ap.add_argument("--uninstall", action="store_true")
-    ap.add_argument("--theme", type=int, default=0, help="0 чёрная, 1 красная, 2 светлая, 3 как в системе")
-    ap.add_argument("--size", type=int, default=1, help="0 S, 1 M, 2 L")
-    ap.add_argument("--place", type=int, default=0, help="0 по центру, 1 справа, 2 слева")
-    ap.add_argument("--lang", type=int, default=0, help="0 рус, 1 eng")
-    ap.add_argument("--out", help="сохранить PNG, не меняя обои")
+    actions = ap.add_mutually_exclusive_group()
+    actions.add_argument("--install", action="store_true")
+    actions.add_argument("--uninstall", action="store_true")
+    actions.add_argument("--out", help="сохранить PNG, не меняя обои")
+    ap.add_argument("--theme", type=int, choices=range(4), default=0, help="0 чёрная, 1 красная, 2 светлая, 3 как в системе")
+    ap.add_argument("--size", type=int, choices=range(3), default=1, help="0 S, 1 M, 2 L")
+    ap.add_argument("--place", type=int, choices=range(3), default=0, help="0 по центру, 1 справа, 2 слева")
+    ap.add_argument("--lang", type=int, choices=range(2), default=0, help="0 рус, 1 eng")
     ap.add_argument("--width", type=int, default=0)
     ap.add_argument("--height", type=int, default=0)
     args = ap.parse_args()
-    args.size = max(0, min(2, args.size))
+    if bool(args.width) != bool(args.height) or min(args.width, args.height) < 0:
+        ap.error("width and height must be positive and supplied together")
     if args.uninstall:
         return uninstall()
     if args.install:

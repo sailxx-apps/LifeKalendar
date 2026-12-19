@@ -14,12 +14,12 @@ android {
         applicationId = "com.sailxx.kalendar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
+        versionCode = 7
         versionName = "1.5"
     }
 
     // Ключ подписи хранится вне репозитория; путь и пароли — в keystore.properties (в .gitignore).
-    // Без файла (например, в CI) релиз подписывается debug-ключом.
+    // Без release-ключа сборка релиза завершается ошибкой.
     val keystoreFile = rootProject.file("keystore.properties")
     val releaseSigning = if (keystoreFile.exists()) {
         val props = Properties().apply { keystoreFile.inputStream().use { load(it) } }
@@ -43,12 +43,20 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = releaseSigning ?: signingConfigs.getByName("debug")
+            signingConfig = releaseSigning
         }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+tasks.matching { it.name == "packageRelease" || it.name == "packageReleaseBundle" }.configureEach {
+    doFirst {
+        check(rootProject.file("keystore.properties").isFile) {
+            "A release signing key must be configured in keystore.properties."
+        }
     }
 }
 

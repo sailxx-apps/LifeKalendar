@@ -1,5 +1,6 @@
 package com.sailxx.kalendar
 
+import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.Rect
@@ -87,7 +88,7 @@ class ChristmasWallpaperService : WallpaperService() {
                 val current = LocalDate.now()
                 if (current != date) invalidateCalendar()
                 date = current
-                nextDateCheck = now + 1_000
+                nextDateCheck = now + 15_000
             }
             val canvas = try {
                 surfaceHolder.lockHardwareCanvas()
@@ -117,12 +118,15 @@ class ChristmasWallpaperService : WallpaperService() {
                         ).also { calendar = it }
                         canvas.drawBitmap(image, null, bounds, paint)
                     }
-                    snow.draw(canvas, w, h, now)
+                    if (ValueAnimator.areAnimatorsEnabled()) snow.draw(canvas, w, h, now)
                 } finally {
                     surfaceHolder.unlockCanvasAndPost(canvas)
                 }
             }
-            if (visible) handler.postAtTime(frame, maxOf(now + 34, SystemClock.uptimeMillis()))
+            if (visible) {
+                val interval = if (ValueAnimator.areAnimatorsEnabled()) 34L else 1_000L
+                handler.postAtTime(frame, maxOf(now + interval, SystemClock.uptimeMillis()))
+            }
         }
     }
 }

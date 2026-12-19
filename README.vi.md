@@ -6,7 +6,7 @@
 
 LifeKalendar là hình nền lấp đầy thêm một ngày trong năm vào mỗi nửa đêm. Nó hoạt động ngoại tuyến, không có quảng cáo hoặc tài khoản và không gửi dữ liệu.
 
-[Tải xuống APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk) · [Sử dụng phiên bản máy tính để bàn](https://sailxx-apps.github.io/LifeKalendar/)
+[Tải xuống APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar.apk) · [Windows](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar-Setup.exe) · [macOS](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py) · [Linux](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py) · [Sử dụng phiên bản máy tính để bàn](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## Đặc trưng
 

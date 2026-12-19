@@ -6,7 +6,7 @@
 
 Is páipéar balla é LifeKalendar a líonann lá amháin eile den bhliain gach meán oíche. Oibríonn sé as líne, níl aon fhógraí ná cuntais aige, agus ní sheolann sé aon sonraí.
 
-[Íoslódáil bileog eolais APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk) · [Bain úsáid as an leagan deisce](https://sailxx-apps.github.io/LifeKalendar/)
+[Íoslódáil bileog eolais APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar.apk) · [Windows](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/LifeKalendar-Setup.exe) · [macOS](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py) · [Linux](https://github.com/sailxx-apps/LifeKalendar/releases/download/lifekalendar-v1.5/kalendar.py) · [Bain úsáid as an leagan deisce](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## Gnéithe
 

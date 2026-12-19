@@ -31,6 +31,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.sqrt
 import kotlin.reflect.KProperty
 
 // Настройки: тема, размер, положение, язык подписей, куда ставить.
@@ -277,9 +278,11 @@ object Wallpaper {
         val artW = ceil(layout.left + layout.width + layout.pitch / 4).toInt().coerceAtMost(w) - artLeft
         val artH = (ceil(layout.top + layout.height).toInt() + 1).coerceAtMost(h) - artTop
         val artPixels = artW.toLong() * artH
+        // The intermediate bitmap and its downsampled copy coexist during scaling.
+        val sampleBudget = minOf(16_000_000L, Runtime.getRuntime().maxMemory() / 16)
         val samples = when {
-            artPixels * 16 <= 16_000_000 -> 4
-            artPixels * 4 <= 16_000_000 -> 2
+            artPixels * 16 <= sampleBudget -> 4
+            artPixels * 4 <= sampleBudget -> 2
             else -> 1
         }
         var artwork = Bitmap.createBitmap(artW * samples, artH * samples, Bitmap.Config.ARGB_8888)
@@ -411,10 +414,16 @@ object Wallpaper {
         }
     }
 
-    fun apply(ctx: Context, force: Boolean = true) {
+    @Synchronized
+    fun apply(ctx: Context, force: Boolean = true, automatic: Boolean = !force) {
         val s = Settings.of(ctx)
-        if (s.christmas == 1) return
-        val (w, h) = screen(ctx)
+        if (s.christmas == 1 || automatic && s.enabled == 0) return
+        val (screenWidth, screenHeight) = screen(ctx)
+        // Keep the output bitmap proportional to the screen on low-memory devices.
+        val maxPixels = Runtime.getRuntime().maxMemory() / 12
+        val scale = sqrt(maxPixels.toDouble() / (screenWidth.toLong() * screenHeight)).coerceAtMost(1.0)
+        val w = (screenWidth * scale).toInt().coerceAtLeast(1)
+        val h = (screenHeight * scale).toInt().coerceAtLeast(1)
         val date = LocalDate.now()
         val key = "${date}|${theme(ctx)}|${s.design}|${s.wallpaperAccent}|${s.wallpaperText}|${s.size}|${s.place}|${s.lang}|${s.target}|${w}x$h|11"
         if (!force && key == s.applied) return
@@ -425,7 +434,7 @@ object Wallpaper {
             else -> WallpaperManager.FLAG_LOCK
         }
         try {
-            if (s.christmas == 1) return
+            if (s.christmas == 1 || automatic && s.enabled == 0) return
             WallpaperManager.getInstance(ctx).setBitmap(bmp, null, true, flags)
         } finally {
             bmp.recycle()
@@ -442,9 +451,10 @@ object Wallpaper {
     // Ближайший будильник: полночь, смена темы по времени (своей или системной) или проверка темы
     // раз в 10 минут, если система меняет её по закату и рассвету. После срабатывания ставится снова.
     // Точный будильник: неточный в режиме сна Android откладывает на часы — из-за этого обои не менялись в полночь.
-    fun schedule(ctx: Context) {
+    @Synchronized
+    fun schedule(ctx: Context, rearmTheme: Boolean = false) {
         val s = Settings.of(ctx)
-        if (s.christmas == 1) {
+        if (s.christmas == 1 || s.enabled == 0) {
             cancel(ctx)
             return
         }
@@ -479,10 +489,11 @@ object Wallpaper {
         } else {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm(ctx))
         }
-        watchTheme(ctx)
+        watchTheme(ctx, rearmTheme)
         backup(ctx)
     }
 
+    @Synchronized
     fun cancel(ctx: Context) {
         ctx.getSystemService(AlarmManager::class.java).cancel(alarm(ctx))
         val js = ctx.getSystemService(JobScheduler::class.java)
@@ -505,13 +516,14 @@ object Wallpaper {
 
     // Режим «Система»: задача срабатывает сразу, как только в системе переключают тёмную тему.
     // Будильник раз в 5 минут остаётся запасным вариантом.
-    private fun watchTheme(ctx: Context) {
+    private fun watchTheme(ctx: Context, rearm: Boolean) {
         val js = ctx.getSystemService(JobScheduler::class.java)
         val s = Settings.of(ctx)
         if (s.schedule != 1 || s.enabled == 0) {
             js.cancel(THEME_JOB)
             return
         }
+        if (!rearm && js.getPendingJob(THEME_JOB) != null) return
         val b = JobInfo.Builder(THEME_JOB, ComponentName(ctx, ThemeJob::class.java))
         for (key in listOf("ui_night_mode", "ui_night_mode_override_on", "ui_night_mode_override_off")) {
             b.addTriggerContentUri(JobInfo.TriggerContentUri(android.provider.Settings.Secure.getUriFor(key), 0))
@@ -523,6 +535,8 @@ object Wallpaper {
 
     private const val THEME_JOB = 1
     private const val BACKUP_JOB = 2
+
+    fun isThemeJob(params: JobParameters) = params.jobId == THEME_JOB
 }
 
 class ThemeJob : JobService() {
@@ -532,9 +546,9 @@ class ThemeJob : JobService() {
                 if (Settings.of(this).enabled == 1) Wallpaper.apply(this, force = false)
             } catch (_: Exception) {
             } finally {
-                // Задача с триггером одноразовая — ставим снова.
-                Wallpaper.schedule(this)
                 jobFinished(params, false)
+                // Rearm the one-shot observer after finishing it. The periodic job stays registered.
+                runCatching { Wallpaper.schedule(this, rearmTheme = Wallpaper.isThemeJob(params)) }
             }
         }.start()
         return true
@@ -550,11 +564,14 @@ class UpdateReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Thread {
             try {
-                Wallpaper.apply(ctx, force = intent.action != UPDATE)
+                Wallpaper.apply(ctx, force = intent.action != UPDATE, automatic = true)
             } catch (_: Exception) {
             } finally {
-                Wallpaper.schedule(ctx)
-                pending.finish()
+                try {
+                    runCatching { Wallpaper.schedule(ctx) }
+                } finally {
+                    pending.finish()
+                }
             }
         }.start()
     }
