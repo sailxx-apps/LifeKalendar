@@ -6,7 +6,7 @@
 
 LifeKalendar ایک وال پیپر ہے جو ہر آدھی رات کو سال کے ایک اور دن بھرتا ہے۔ یہ آف لائن کام کرتا ہے، اس کا کوئی اشتہار یا اکاؤنٹ نہیں ہے، اور کوئی ڈیٹا نہیں بھیجتا ہے۔
 
-[APK ڈاؤن لوڈ کریں۔](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [ڈیسک ٹاپ ورژن استعمال کریں۔](https://sailxx-apps.github.io/LifeKalendar/)
+[APK ڈاؤن لوڈ کریں۔](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk) · [ڈیسک ٹاپ ورژن استعمال کریں۔](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## خصوصیات
 

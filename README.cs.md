@@ -6,7 +6,7 @@
 
 LifeKalendar je tapeta, která každou půlnoc vyplňuje ještě jeden den v roce. Funguje offline, nemá žádné reklamy ani účty a neodesílá žádná data.
 
-[Stáhněte si APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [Použijte verzi pro stolní počítače](https://sailxx-apps.github.io/LifeKalendar/)
+[Stáhněte si APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk) · [Použijte verzi pro stolní počítače](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## Vlastnosti
 

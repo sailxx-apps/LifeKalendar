@@ -6,7 +6,7 @@
 
 LifeKalendar ist ein Hintergrundbild, das alle Mitternacht einen weiteren Tag im Jahr ausfüllt. Es funktioniert offline, hat keine Werbung oder Konten und sendet keine Daten.
 
-[Laden Sie APK herunter](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [Verwenden Sie die Desktop-Version](https://sailxx-apps.github.io/LifeKalendar/)
+[Laden Sie APK herunter](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk) · [Verwenden Sie die Desktop-Version](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## Merkmale
 

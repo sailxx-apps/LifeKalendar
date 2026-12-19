@@ -7,9 +7,9 @@
 LifeKalendar отмечает на обоях каждый новый день года. Приложение работает офлайн, без рекламы, аккаунтов и передачи данных.
 
 <p align="center">
-  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk"><img src="assets/download-ru.svg" height="56" alt="Скачать APK для Android"></a>
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk"><img src="assets/download-ru.svg" height="56" alt="Скачать APK для Android"></a>
   <a href="https://sailxx-apps.github.io/LifeKalendar/"><img src="assets/desktop-ru.svg" height="56" alt="Открыть версию для компьютера"></a>
-  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.4"><img src="assets/release-ru.svg" height="56" alt="Что нового в Android 1.4"></a>
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.5"><img src="assets/release-ru.svg" height="56" alt="Что нового в Android 1.5"></a>
 </p>
 
 <p align="center">
@@ -36,6 +36,6 @@ LifeKalendar отмечает на обоях каждый новый день �
 
 ## Проверки релиза
 
-- **Android Lint** успешно проверил релиз 1.4 (`lintRelease`).
-- **ClamAV 1.5.5** не обнаружил угроз в APK при проверке 15 декабря 2026 года с базой сигнатур 28212. [Документация ClamAV](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
-- **SHA-256 APK** `b98952741a92dc678c6c2b928c810a4e6d83cd4601c64c032babad0bdb92fb96` ([файл релиза](https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.4)).
+- **Android Lint** успешно проверил релиз 1.5 (`lintRelease`).
+- **ClamAV 1.5.5** не обнаружил угроз в APK при проверке 20 декабря 2026 года с базой сигнатур 28212. [Документация ClamAV](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
+- **SHA-256 APK** `f2d32675ed22da7c6e1239aa26cc38a36fc94b059570959e754b5f67041fd540` ([файл релиза](https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.5)).

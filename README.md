@@ -7,9 +7,9 @@
 LifeKalendar is a wallpaper that fills in one more day of the year every midnight. It works offline, has no ads or accounts, and sends no data.
 
 <p align="center">
-  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk"><img src="assets/download.svg" height="56" alt="Download the Android APK"></a>
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk"><img src="assets/download.svg" height="56" alt="Download the Android APK"></a>
   <a href="https://sailxx-apps.github.io/LifeKalendar/"><img src="assets/desktop.svg" height="56" alt="Use the desktop version"></a>
-  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.4"><img src="assets/release.svg" height="56" alt="Read the Android 1.4 release notes"></a>
+  <a href="https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.5"><img src="assets/release.svg" height="56" alt="Read the Android 1.5 release notes"></a>
 </p>
 
 <p align="center">
@@ -36,6 +36,6 @@ LifeKalendar is a wallpaper that fills in one more day of the year every midnigh
 
 ## Release checks
 
-- **Android Lint** passed for release 1.4 (`lintRelease`).
-- **ClamAV 1.5.5** reported zero detections in the release APK on December 15, 2026, using daily signature database 28212. [ClamAV signature documentation](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
-- **APK SHA-256** `b98952741a92dc678c6c2b928c810a4e6d83cd4601c64c032babad0bdb92fb96` ([release asset](https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.4)).
+- **Android Lint** passed for release 1.5 (`lintRelease`).
+- **ClamAV 1.5.5** reported zero detections in the release APK on December 20, 2026, using daily signature database 28212. [ClamAV signature documentation](https://docs.clamav.net/manual/Usage/SignatureManagement.html)
+- **APK SHA-256** `f2d32675ed22da7c6e1239aa26cc38a36fc94b059570959e754b5f67041fd540` ([release asset](https://github.com/sailxx-apps/LifeKalendar/releases/tag/android-v1.5)).

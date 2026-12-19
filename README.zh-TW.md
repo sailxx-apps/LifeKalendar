@@ -6,7 +6,7 @@
 
 LifeKalendar 是一張壁紙，可以在一年中的每個午夜多填充一天。它可以離線工作，沒有廣告或帳戶，並且不發送任何資料。
 
-[下載APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [使用桌面版本](https://sailxx-apps.github.io/LifeKalendar/)
+[下載APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk) · [使用桌面版本](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## 特徵
 

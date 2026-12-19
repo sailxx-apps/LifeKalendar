@@ -6,7 +6,7 @@
 
 LifeKalendar عبارة عن خلفية تملأ يومًا آخر من السنة كل منتصف الليل. إنه يعمل دون اتصال بالإنترنت، ولا يحتوي على إعلانات أو حسابات، ولا يرسل أي بيانات.
 
-[تحميل APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.4/LifeKalendar.apk) · [استخدم إصدار سطح المكتب](https://sailxx-apps.github.io/LifeKalendar/)
+[تحميل APK](https://github.com/sailxx-apps/LifeKalendar/releases/download/android-v1.5/LifeKalendar.apk) · [استخدم إصدار سطح المكتب](https://sailxx-apps.github.io/LifeKalendar/)
 
 ## سمات
 
